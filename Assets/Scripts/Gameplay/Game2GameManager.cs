@@ -240,6 +240,11 @@ namespace Game2.Gameplay
 
         private void Update()
         {
+            if (MainCamera != null && Screen.height > 0 && Screen.width > 0)
+            {
+                Game2Battlefield.FitCameraToAspect(MainCamera, (float)Screen.width / Screen.height);
+            }
+
             // Track lightweight frame time stats
             float ftMs = Time.unscaledDeltaTime * 1000f;
             if (ftMs > 0f && ftMs < 500f)
@@ -298,7 +303,7 @@ namespace Game2.Gameplay
                         BossHp = unit.Hp;
                         BossWeakpointActive = true;
                     }
-                    _spawnTimer = UnityEngine.Random.Range(wave.spawnIntervalMin, wave.spawnIntervalMax);
+                    _spawnTimer = Mathf.Clamp(UnityEngine.Random.Range(wave.spawnIntervalMin, wave.spawnIntervalMax) * 0.68f, 0.42f, 0.85f);
                 }
             }
             else if (_spawnQueue.Count == 0 && CurrentWaveIndex == Config.waves.Count - 1)
@@ -314,7 +319,7 @@ namespace Game2.Gameplay
             for (int i = 0; i < active.Count; i++)
             {
                 var e = active[i];
-                e.AnimTimer += dt * (e.Def.kind == EnemyKind.Fast ? 8f : 5.5f);
+                e.AnimTimer += dt * (e.Def.moveSpeed * 7.5f);
                 if (e.ClimbFrames != null && e.ClimbFrames.Length == 4)
                 {
                     var sp = e.ClimbFrames[((int)e.AnimTimer) % 4];
@@ -680,12 +685,27 @@ namespace Game2.Gameplay
             bool defeated = CombatRules.ApplyWallDamage(ref hp, dmg);
             WallHp = hp;
             Battlefield.SetWallVisual(WallHp / Mathf.Max(1f, WallMaxHp));
+            Battlefield.TriggerWallDangerFlash(0.28f);
             Battlefield.ShakeScreen(0.15f);
             if (defeated)
             {
                 Audio.Play(SfxKind.Defeat);
                 SetScreen(GameScreenState.Defeat);
             }
+        }
+
+        public void TriggerVictoryWithRewards()
+        {
+            FinishVictory();
+        }
+
+        public void SetBattleStateForCapture(int battleGold, float wallHpRatio, float upgradeCountdown = 8f)
+        {
+            BattleGold = battleGold;
+            WallHp = Mathf.Clamp(WallMaxHp * wallHpRatio, 100f, WallMaxHp);
+            Battlefield.SetWallVisual(WallHp / Mathf.Max(1f, WallMaxHp));
+            UpgradeCountdown = upgradeCountdown;
+            OnHudUpdated?.Invoke();
         }
 
         private void FinishVictory()

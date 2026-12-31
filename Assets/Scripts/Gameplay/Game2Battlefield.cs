@@ -18,8 +18,10 @@ namespace Game2.Gameplay
         public const float WorldWidth = 9.0f;
 
         private Transform _root;
-        private SpriteRenderer _skySr, _mountainSr, _courtyardSr, _wallSr, _heroSr;
+        private SpriteRenderer _skySr, _mountainSr, _courtyardSr, _wallSr, _wallDangerSr, _heroSr;
         private SpriteRenderer _rhythmTargetRing, _judgmentPopupSr;
+        private float _wallDangerTimer;
+        private Vector3 _lastRingPos = new Vector3(0f, 0f, 0f);
         private float _judgmentPopupTimer;
         private float _heroAnimTimer;
         private float _heroShootPoseTimer;
@@ -82,17 +84,32 @@ namespace Game2.Gameplay
             BuildPools();
         }
 
+        public static void FitCameraToAspect(Camera cam, float aspect)
+        {
+            if (cam == null) return;
+            cam.orthographicSize = Mathf.Max(8.0f, 4.55f / Mathf.Max(0.35f, aspect));
+        }
+
+        public void TriggerWallDangerFlash(float duration = 0.28f)
+        {
+            _wallDangerTimer = Mathf.Max(_wallDangerTimer, duration);
+        }
+
         private void BuildEnvironment()
         {
             // Sky & islands behind upper fortress
-            _skySr = CreateLayer("BG_Sky", Catalog.Get("bg_sky_islands"), new Vector3(0f, 6.2f, 0f), new Vector3(11.5f, 5.2f, 1f), -50);
-            _mountainSr = CreateLayer("BG_Mountains", Catalog.Get("bg_mountains_waterfalls"), new Vector3(0f, 4.9f, 0f), new Vector3(11.5f, 4.2f, 1f), -40);
+            _skySr = CreateLayer("BG_Sky", Catalog.Get("bg_sky_islands"), new Vector3(0f, 6.2f, 0f), new Vector3(13.5f, 6.8f, 1f), -50);
+            _mountainSr = CreateLayer("BG_Mountains", Catalog.Get("bg_mountains_waterfalls"), new Vector3(0f, 4.9f, 0f), new Vector3(13.0f, 4.6f, 1f), -40);
 
             // Sealed stone courtyard below wall
-            _courtyardSr = CreateLayer("BG_Courtyard", Catalog.Get("bg_stone_courtyard"), new Vector3(0f, -3.7f, 0f), new Vector3(10.8f, 10.6f, 1f), -30);
+            _courtyardSr = CreateLayer("BG_Courtyard", Catalog.Get("bg_stone_courtyard"), new Vector3(0f, -3.7f, 0f), new Vector3(12.2f, 12.2f, 1f), -30);
 
             // Complete solid fortress wall (completely sealed bottom — zero black gaps/tunnels)
-            _wallSr = CreateLayer("BG_WallFront", _wallFullSprite, new Vector3(0f, 2.55f, 0f), new Vector3(10.6f, 4.35f, 1f), -10);
+            _wallSr = CreateLayer("BG_WallFront", _wallFullSprite, new Vector3(0f, 2.55f, 0f), new Vector3(11.4f, 4.35f, 1f), -10);
+
+            // Red danger flash overlay on top wall when enemies attack
+            _wallDangerSr = CreateLayer("WallDangerFlash", _whitePixelSprite, new Vector3(0f, 3.15f, 0f), new Vector3(11.4f, 0.72f, 1f), 11);
+            _wallDangerSr.color = new Color(1f, 0.18f, 0.12f, 0f);
 
             // Solid dark stone foundation trim right where courtyard meets wall
             var seam = CreateLayer("WallSeam", _whitePixelSprite, new Vector3(0f, 0.72f, 0f), new Vector3(10.8f, 0.35f, 1f), -12);
@@ -113,23 +130,23 @@ namespace Game2.Gameplay
 
         private void BuildHeroAndTowers()
         {
-            // Hero standing prominently in the center of the wall battlement
+            // Hero standing prominently in the center of the wall battlement (-14% scale so never crowds towers)
             var heroGo = new GameObject("Hero");
             heroGo.transform.SetParent(_root, false);
-            heroGo.transform.position = new Vector3(0f, 3.62f, 0f);
+            heroGo.transform.position = new Vector3(0f, 3.55f, 0f);
             _heroSr = heroGo.AddComponent<SpriteRenderer>();
             _heroSr.sprite = _heroIdleFrames[0] != null ? _heroIdleFrames[0] : Catalog.Get("hero_idle");
             _heroSr.sortingOrder = 15;
-            heroGo.transform.localScale = Vector3.one * 0.96f;
+            heroGo.transform.localScale = Vector3.one * 0.82f;
 
             // Subtle contact shadow under hero
-            var heroShadow = CreateLayer("HeroShadow", _circleSprite, new Vector3(0f, 3.65f, 0f), new Vector3(1.65f, 0.45f, 1f), 14);
-            heroShadow.color = new Color(0f, 0f, 0f, 0.38f);
+            var heroShadow = CreateLayer("HeroShadow", _circleSprite, new Vector3(0f, 3.58f, 0f), new Vector3(1.42f, 0.40f, 1f), 14);
+            heroShadow.color = new Color(0f, 0f, 0f, 0.46f);
 
-            // Compact judgment popup above-right of hero (never covering enemies)
+            // Compact judgment popup anchored near active rhythm ring (never obscures enemy)
             var judgeGo = new GameObject("JudgmentPopup");
             judgeGo.transform.SetParent(_root, false);
-            judgeGo.transform.position = new Vector3(0f, 5.85f, 0f);
+            judgeGo.transform.position = new Vector3(0f, 5.2f, 0f);
             _judgmentPopupSr = judgeGo.AddComponent<SpriteRenderer>();
             _judgmentPopupSr.sortingOrder = 60;
             _judgmentPopupSr.enabled = false;
@@ -142,8 +159,8 @@ namespace Game2.Gameplay
             _rhythmTargetRing.sortingOrder = 40;
             _rhythmTargetRing.enabled = false;
 
-            // Two fixed tower slots left/right of hero
-            Vector3[] slotPositions = { new Vector3(-2.75f, 3.45f, 0f), new Vector3(2.75f, 3.45f, 0f) };
+            // Two fixed tower slots inward so never clipped on 9:16, 9:19.5, 9:20
+            Vector3[] slotPositions = { new Vector3(-2.55f, 3.45f, 0f), new Vector3(2.55f, 3.45f, 0f) };
             for (int i = 0; i < 2; i++)
             {
                 var go = new GameObject($"TowerSlot_{i}");
@@ -187,10 +204,10 @@ namespace Game2.Gameplay
 
                 var shadow = new GameObject("Shadow").AddComponent<SpriteRenderer>();
                 shadow.transform.SetParent(go.transform, false);
-                shadow.transform.localPosition = new Vector3(0f, 0.08f, 0f);
-                shadow.transform.localScale = new Vector3(1.1f, 0.35f, 1f);
+                shadow.transform.localPosition = new Vector3(0f, 0.06f, 0f);
+                shadow.transform.localScale = new Vector3(1.28f, 0.38f, 1f);
                 shadow.sprite = _circleSprite;
-                shadow.color = new Color(0f, 0f, 0f, 0.35f);
+                shadow.color = new Color(0f, 0f, 0f, 0.58f);
                 shadow.sortingOrder = 1;
 
                 var body = go.AddComponent<SpriteRenderer>();
@@ -205,13 +222,36 @@ namespace Game2.Gameplay
                 shield.sortingOrder = 7;
                 shield.enabled = false;
 
+                var telegraph = new GameObject("TelegraphHalo").AddComponent<SpriteRenderer>();
+                telegraph.transform.SetParent(go.transform, false);
+                telegraph.transform.localPosition = new Vector3(0f, 0.85f, 0f);
+                telegraph.transform.localScale = Vector3.one * 2.6f;
+                telegraph.sprite = _circleSprite;
+                telegraph.color = new Color(1f, 0.16f, 0.16f, 0f);
+                telegraph.sortingOrder = 3;
+                telegraph.enabled = false;
+
                 var weak = new GameObject("Weakpoint").AddComponent<SpriteRenderer>();
                 weak.transform.SetParent(go.transform, false);
-                weak.transform.localPosition = new Vector3(0f, 0.95f, 0f);
-                weak.transform.localScale = Vector3.one * 0.38f;
+                weak.transform.localPosition = new Vector3(0f, 1.05f, 0f);
+                weak.transform.localScale = Vector3.one * 0.62f;
                 weak.sprite = Catalog.Get("fx_weakpoint");
-                weak.sortingOrder = 8;
+                weak.sortingOrder = 12;
                 weak.enabled = false;
+
+                var warnGo = new GameObject("ClimbWarning");
+                warnGo.transform.SetParent(go.transform, false);
+                warnGo.transform.localPosition = new Vector3(0.55f, 1.65f, 0f);
+                var warnTmp = warnGo.AddComponent<TMPro.TextMeshPro>();
+                VietnameseFontHelper.ApplyTo(warnTmp);
+                warnTmp.text = "!";
+                warnTmp.fontSize = 6.5f;
+                warnTmp.fontStyle = TMPro.FontStyles.Bold;
+                warnTmp.color = new Color(1f, 0.22f, 0.18f, 1f);
+                warnTmp.alignment = TMPro.TextAlignmentOptions.Center;
+                warnTmp.sortingOrder = 25;
+                warnTmp.rectTransform.sizeDelta = new Vector2(1.0f, 1.0f);
+                warnGo.SetActive(false);
 
                 var hpRoot = new GameObject("HpBar").transform;
                 hpRoot.SetParent(go.transform, false);
@@ -237,6 +277,8 @@ namespace Game2.Gameplay
                     Shadow = shadow,
                     ShieldOverlay = shield,
                     WeakpointOverlay = weak,
+                    TelegraphHalo = telegraph,
+                    ClimbWarning = warnTmp,
                     HpBarRoot = hpRoot,
                     HpBarFill = hpFill
                 });
@@ -359,16 +401,18 @@ namespace Game2.Gameplay
 
                 e.BaseScale = def.kind switch
                 {
-                    EnemyKind.Boss => 0.95f,
-                    EnemyKind.Armor => 0.72f,
-                    EnemyKind.Shield => 0.62f,
-                    EnemyKind.Explosive => 0.64f,
-                    EnemyKind.Fast => 0.66f,
-                    _ => 0.68f
+                    EnemyKind.Boss => 1.85f,
+                    EnemyKind.Armor => 0.78f,
+                    EnemyKind.Shield => 0.68f,
+                    EnemyKind.Explosive => 0.70f,
+                    EnemyKind.Fast => 0.70f,
+                    _ => 0.72f
                 };
 
                 e.ShieldOverlay.enabled = e.HasShield;
                 e.WeakpointOverlay.enabled = def.kind == EnemyKind.Boss;
+                if (e.TelegraphHalo != null) e.TelegraphHalo.enabled = def.kind == EnemyKind.Boss;
+                if (e.ClimbWarning != null) e.ClimbWarning.gameObject.SetActive(false);
                 e.HpBarRoot.gameObject.SetActive(def.kind != EnemyKind.Boss); // Boss uses top HUD bar
                 UpdateEnemyVisualTransform(e);
                 e.Go.SetActive(true);
@@ -416,7 +460,8 @@ namespace Game2.Gameplay
             string key = grade == RhythmGrade.Great ? "fx_great" : (grade == RhythmGrade.Good ? "fx_good" : "fx_miss");
             _judgmentPopupSr.sprite = Catalog.Get(key);
             _judgmentPopupSr.enabled = _judgmentPopupSr.sprite != null;
-            _judgmentPopupSr.transform.localScale = Vector3.one * (grade == RhythmGrade.Great ? 0.55f : 0.45f);
+            _judgmentPopupSr.transform.localScale = Vector3.one * (grade == RhythmGrade.Great ? 0.34f : 0.28f);
+            _judgmentPopupSr.transform.position = new Vector3(Mathf.Clamp(_lastRingPos.x, -2.8f, 2.8f), Mathf.Clamp(_lastRingPos.y + 0.95f, -5.2f, 5.4f), 0f);
             _judgmentPopupSr.color = Color.white;
             _judgmentPopupTimer = 0.42f;
         }
@@ -554,26 +599,42 @@ namespace Game2.Gameplay
                 else if (t.Muzzle != null) t.Muzzle.enabled = false;
             }
 
-            // Judgment popup fade
+            // Wall red danger flash fade
+            if (_wallDangerSr != null)
+            {
+                if (_wallDangerTimer > 0f)
+                {
+                    _wallDangerTimer -= dt;
+                    float a = Mathf.Clamp01(_wallDangerTimer / 0.28f) * 0.45f;
+                    _wallDangerSr.color = new Color(1f, 0.16f, 0.12f, a);
+                }
+                else
+                {
+                    _wallDangerSr.color = new Color(1f, 0.16f, 0.12f, 0f);
+                }
+            }
+
+            // Judgment popup fade right above rhythm ring
             if (_judgmentPopupTimer > 0f)
             {
                 _judgmentPopupTimer -= dt;
                 float t = Mathf.Clamp01(_judgmentPopupTimer / 0.42f);
                 _judgmentPopupSr.color = new Color(1f, 1f, 1f, t);
-                _judgmentPopupSr.transform.position = new Vector3(0f, 5.85f + (1f - t) * 0.35f, 0f);
+                _judgmentPopupSr.transform.position += Vector3.up * (dt * 0.55f);
                 if (_judgmentPopupTimer <= 0f) _judgmentPopupSr.enabled = false;
             }
 
-            // Target rhythm ring contracts cleanly toward beat
+            // Target rhythm ring contracts cleanly without obscuring enemy
             if (target != null && target.Active)
             {
                 _rhythmTargetRing.enabled = true;
-                _rhythmTargetRing.transform.position = target.Go.transform.position + Vector3.up * 0.55f;
-                float ringScale = Mathf.Lerp(0.82f, 0.32f, beatProgress01);
+                _lastRingPos = target.Go.transform.position + Vector3.up * 0.55f;
+                _rhythmTargetRing.transform.position = _lastRingPos;
+                float ringScale = Mathf.Lerp(0.62f, 0.28f, beatProgress01);
                 _rhythmTargetRing.transform.localScale = Vector3.one * ringScale;
                 _rhythmTargetRing.color = beatProgress01 > 0.84f || beatProgress01 < 0.12f
-                    ? new Color(1f, 0.88f, 0.2f, 0.95f)
-                    : new Color(0.35f, 0.95f, 1f, 0.72f);
+                    ? new Color(1f, 0.88f, 0.2f, 0.72f)
+                    : new Color(0.35f, 0.95f, 1f, 0.48f);
             }
             else
             {
@@ -632,17 +693,49 @@ namespace Game2.Gameplay
 
         public void UpdateEnemyVisualTransform(EnemyUnit e)
         {
-            e.Go.transform.position = new Vector3(e.X, e.Y, 0f);
+            // Subtle vertical step bounce synced to animation timer so enemies step instead of sliding
+            float bounce = e.StunTimer > 0f ? 0f : Mathf.Abs(Mathf.Sin(e.AnimTimer * 1.4f)) * 0.06f;
+            e.Go.transform.position = new Vector3(e.X, e.Y + bounce, 0f);
             // Perspective depth scaling: slightly smaller near wall foot, larger near bottom
             float depth = Mathf.InverseLerp(WallTopY, SpawnY, e.Y);
-            float scale = e.BaseScale * Mathf.Lerp(0.86f, 1.12f, depth);
+            float scale = e.BaseScale * Mathf.Lerp(0.88f, 1.12f, depth);
             e.Go.transform.localScale = Vector3.one * scale;
 
             int order = Mathf.Clamp(Mathf.RoundToInt((10f - e.Y) * 2f), 2, 24);
             e.Body.sortingOrder = order;
             e.Shadow.sortingOrder = order - 1;
             e.ShieldOverlay.sortingOrder = order + 1;
-            e.WeakpointOverlay.sortingOrder = order + 2;
+            e.WeakpointOverlay.sortingOrder = order + 3;
+            if (e.TelegraphHalo != null)
+            {
+                e.TelegraphHalo.sortingOrder = order - 1;
+                if (e.Def.kind == EnemyKind.Boss && e.StunTimer <= 0f)
+                {
+                    float pulse = 0.25f + 0.25f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 5f));
+                    e.TelegraphHalo.enabled = true;
+                    e.TelegraphHalo.color = new Color(1f, 0.16f, 0.14f, pulse);
+                    e.TelegraphHalo.transform.localScale = Vector3.one * (2.4f + 0.35f * Mathf.Sin(Time.unscaledTime * 5f));
+                }
+                else
+                {
+                    e.TelegraphHalo.enabled = false;
+                }
+            }
+            if (e.Def.kind == EnemyKind.Boss && e.WeakpointOverlay.enabled)
+            {
+                float wp = 0.58f + 0.12f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 7f));
+                e.WeakpointOverlay.transform.localScale = Vector3.one * wp;
+            }
+            if (e.ClimbWarning != null)
+            {
+                bool showWarn = e.Climbing && e.Def.kind != EnemyKind.Boss;
+                e.ClimbWarning.gameObject.SetActive(showWarn);
+                if (showWarn)
+                {
+                    float wp = 0.7f + 0.3f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 8f));
+                    e.ClimbWarning.color = new Color(1f, 0.20f, 0.16f, wp);
+                }
+            }
 
             e.ShieldOverlay.enabled = e.HasShield;
             float hpRatio = Mathf.Clamp01(e.Hp / Mathf.Max(1f, e.MaxHp));

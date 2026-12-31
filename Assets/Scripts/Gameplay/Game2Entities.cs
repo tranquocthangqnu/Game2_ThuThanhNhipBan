@@ -11,6 +11,8 @@ namespace Game2.Gameplay
         public SpriteRenderer Shadow;
         public SpriteRenderer ShieldOverlay;
         public SpriteRenderer WeakpointOverlay;
+        public SpriteRenderer TelegraphHalo;
+        public TMPro.TextMeshPro ClimbWarning;
         public Transform HpBarRoot;
         public SpriteRenderer HpBarFill;
 

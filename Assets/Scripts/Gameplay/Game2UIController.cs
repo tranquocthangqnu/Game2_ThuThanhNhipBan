@@ -67,6 +67,7 @@ namespace Game2.Gameplay
         private TMP_Text[] _cardDesc = new TMP_Text[3];
         private TMP_Text[] _cardBtnTxt = new TMP_Text[3];
         private Button[] _cardBtn = new Button[3];
+        private Image[] _cardIcon = new Image[3];
         private TMP_Text _repairBtnTxt, _slot0BtnTxt, _slot1BtnTxt;
         private Button _repairBtn, _slot0Btn, _slot1Btn;
 
@@ -80,6 +81,8 @@ namespace Game2.Gameplay
         private TMP_Text _resultTitle, _resultDetails, _resultRewards;
         private Image[] _resultStars = new Image[3];
         private GameObject _resultStarsRow;
+        private GameObject _resultRewardsIconsRow;
+        private GameObject _defeatUpgradeBtnGo;
 
         private bool _built;
 
@@ -299,8 +302,9 @@ namespace Game2.Gameplay
                     int bought = GM.GetCardPurchaseCount(card.id);
                     bool maxed = bought >= card.maxPurchasesPerMatch;
                     bool canAfford = GM.BattleGold >= card.cost;
-                    _cardTitle[i].text = $"{card.title} ({bought}/{card.maxPurchasesPerMatch})";
+                    _cardTitle[i].text = $"{card.title}\n({bought}/{card.maxPurchasesPerMatch})";
                     _cardDesc[i].text = card.description;
+                    if (_cardIcon[i] != null) _cardIcon[i].sprite = GetUpgradeIcon(card.id);
                     if (maxed) { _cardBtnTxt[i].text = "ĐÃ TỐI ĐA"; _cardBtn[i].interactable = false; }
                     else if (canAfford) { _cardBtnTxt[i].text = $"Mua {card.cost} Vàng"; _cardBtn[i].interactable = true; }
                     else { _cardBtnTxt[i].text = $"Thiếu {card.cost - GM.BattleGold}"; _cardBtn[i].interactable = false; }
@@ -322,16 +326,20 @@ namespace Game2.Gameplay
                 _resultTitle.text = "CHIẾN THẮNG!";
                 _resultTitle.color = new Color(1f, 0.85f, 0.2f);
                 _resultStarsRow.SetActive(true);
+                if (_resultRewardsIconsRow != null) _resultRewardsIconsRow.SetActive(true);
+                if (_defeatUpgradeBtnGo != null) _defeatUpgradeBtnGo.SetActive(false);
                 for (int i = 0; i < 3; i++)
                     _resultStars[i].sprite = Catalog.Get(i < GM.LastStars ? "ui_star_on" : "ui_star_off");
                 _resultDetails.text = $"Hoàn thành 6/6 đợt\nChuỗi cao nhất: x{GM.Chain.BestChain}\nGreat: {GM.Chain.GreatCount} | Good: {GM.Chain.GoodCount} | Miss: {GM.Chain.MissCount}";
-                _resultRewards.text = $"Thưởng: +{GM.LastEarnedBlue} Xanh  |  +{GM.LastEarnedDiamond} Kim cương";
+                _resultRewards.text = $"+{GM.LastEarnedBlue} Xanh    +{GM.LastEarnedDiamond} Kim cương";
             }
             else if (GM.CurrentState == GameScreenState.Defeat)
             {
                 _resultTitle.text = "THẤT BẠI";
                 _resultTitle.color = new Color(1f, 0.35f, 0.3f);
                 _resultStarsRow.SetActive(false);
+                if (_resultRewardsIconsRow != null) _resultRewardsIconsRow.SetActive(false);
+                if (_defeatUpgradeBtnGo != null) _defeatUpgradeBtnGo.SetActive(true);
                 _resultDetails.text = $"Đợt đạt được: {GM.CurrentWaveIndex + 1}/{GM.TotalWaves}\nChuỗi cao nhất: x{GM.Chain.BestChain}\nLý do: Thành pháo đài đã vỡ (0 HP)";
                 _resultRewards.text = "Hãy nâng cấp súng/tháp hoặc bấm chuẩn nhịp hơn!";
             }
@@ -411,25 +419,25 @@ namespace Game2.Gameplay
             var p = CreateTransparentRoot(_safeRoot, "LobbyScreen");
             _lobbyPanel = p.gameObject;
 
-            // Left side buttons: Map & Gift
+            // Left side buttons: Map & Gift with crisp label pills
             CreateSpriteButton(p, "BtnChapter", Catalog.Get("ui_btn_chapter"), new Vector2(0.04f, 0.44f), new Vector2(0.22f, 0.55f), () => GM.SetScreen(GameScreenState.ChapterMap));
-            CreateText(p, "LblChapter", "CHƯƠNG", 24, Color.white, TextAlignmentOptions.Center, new Vector2(0.02f, 0.405f), new Vector2(0.24f, 0.445f));
+            CreatePillLabel(p, "LblChapter", "CHƯƠNG MAP", 21, Color.white, new Vector2(0.02f, 0.40f), new Vector2(0.25f, 0.44f));
 
-            CreateSpriteButton(p, "BtnGift", Catalog.Get("ui_gift"), new Vector2(0.04f, 0.29f), new Vector2(0.22f, 0.39f), () => ShowToast("Quà ngày đã nhận!"));
-            CreateText(p, "LblGift", "QUÀ", 24, Color.white, TextAlignmentOptions.Center, new Vector2(0.02f, 0.255f), new Vector2(0.24f, 0.295f));
+            CreateSpriteButton(p, "BtnGift", Catalog.Get("ui_gift"), new Vector2(0.04f, 0.28f), new Vector2(0.22f, 0.38f), () => ShowToast("Quà ngày đã nhận!"));
+            CreatePillLabel(p, "LblGift", "QUÀ NGÀY", 21, new Color(1f, 0.94f, 0.55f), new Vector2(0.02f, 0.24f), new Vector2(0.25f, 0.28f));
 
-            // Right side locked buttons: Event & Rank
+            // Right side locked buttons: Event & Rank with crisp label pills
             var ev = CreateSpriteButton(p, "BtnEvent", Catalog.Get("ui_chest"), new Vector2(0.78f, 0.44f), new Vector2(0.96f, 0.55f), () => ShowToast("Sự kiện chưa mở trong nguyên mẫu"));
-            ev.image.color = new Color(0.55f, 0.55f, 0.65f, 0.72f);
-            CreateText(p, "LblEvent", "SỰ KIỆN\n(Khóa)", 20, new Color(0.85f, 0.85f, 0.9f), TextAlignmentOptions.Center, new Vector2(0.75f, 0.395f), new Vector2(0.98f, 0.445f));
+            ev.image.color = new Color(0.55f, 0.55f, 0.65f, 0.78f);
+            CreatePillLabel(p, "LblEvent", "SỰ KIỆN (Khóa)", 19, new Color(0.88f, 0.88f, 0.94f), new Vector2(0.74f, 0.40f), new Vector2(0.98f, 0.44f));
 
-            var rk = CreateSpriteButton(p, "BtnRank", Catalog.Get("ui_trophy"), new Vector2(0.78f, 0.29f), new Vector2(0.96f, 0.39f), () => ShowToast("Xếp hạng online chưa mở"));
-            rk.image.color = new Color(0.55f, 0.55f, 0.65f, 0.72f);
-            CreateText(p, "LblRank", "XẾP HẠNG\n(Khóa)", 20, new Color(0.85f, 0.85f, 0.9f), TextAlignmentOptions.Center, new Vector2(0.75f, 0.245f), new Vector2(0.98f, 0.295f));
+            var rk = CreateSpriteButton(p, "BtnRank", Catalog.Get("ui_trophy"), new Vector2(0.78f, 0.28f), new Vector2(0.96f, 0.38f), () => ShowToast("Xếp hạng online chưa mở"));
+            rk.image.color = new Color(0.55f, 0.55f, 0.65f, 0.78f);
+            CreatePillLabel(p, "LblRank", "XẾP HẠNG (Khóa)", 19, new Color(0.88f, 0.88f, 0.94f), new Vector2(0.74f, 0.24f), new Vector2(0.98f, 0.28f));
 
-            // Big PLAY button (y 14% - 26% from bottom -> 74%-86% from top)
-            var playBtn = CreateSpriteButton(p, "BtnPlay", Catalog.Get("ui_btn_play"), new Vector2(0.20f, 0.135f), new Vector2(0.80f, 0.255f), () => GM.StartNewBattle());
-            CreateText(p, "PlaySub", "CHƯƠNG 1 • 6 ĐỢT", 26, new Color(1f, 0.95f, 0.7f), TextAlignmentOptions.Center, new Vector2(0.22f, 0.105f), new Vector2(0.78f, 0.145f));
+            // Big PLAY button (y 14% - 26% from bottom)
+            var playBtn = CreateSpriteButton(p, "BtnPlay", Catalog.Get("ui_btn_play"), new Vector2(0.20f, 0.145f), new Vector2(0.80f, 0.265f), () => GM.StartNewBattle());
+            CreatePillLabel(p, "PlaySub", "CHƯƠNG 1 • ĐỢT 1–6", 24, new Color(1f, 0.94f, 0.60f), new Vector2(0.24f, 0.105f), new Vector2(0.76f, 0.145f));
             playBtn.name = "BtnPlay";
 
             _lobbyToastText = CreateText(p, "Toast", "", 28, Color.yellow, TextAlignmentOptions.Center, new Vector2(0.1f, 0.57f), new Vector2(0.9f, 0.63f));
@@ -497,43 +505,86 @@ namespace Game2.Gameplay
             var p = CreateBox(_safeRoot, "ChapterMapScreen", new Vector2(0, 0), new Vector2(1, 0.91f), new Color(0.05f, 0.14f, 0.24f, 0.97f));
             _chapterMapPanel = p.gameObject;
 
-            CreateSpriteImage(p, "MapBg", Catalog.Get("bg_mountains_waterfalls"), new Vector2(0, 0), new Vector2(1, 1), false).color = new Color(0.55f, 0.65f, 0.8f, 0.45f);
+            CreateSpriteImage(p, "MapBg", Catalog.Get("bg_mountains_waterfalls"), new Vector2(0, 0), new Vector2(1, 1), false).color = new Color(0.65f, 0.78f, 0.92f, 0.58f);
+            CreateSpriteImage(p, "MapDecoL", Catalog.Get("deco_crystal"), new Vector2(0.01f, 0.12f), new Vector2(0.24f, 0.28f), true);
+            CreateSpriteImage(p, "MapDecoR", Catalog.Get("wall_full"), new Vector2(0.32f, 0.80f), new Vector2(0.68f, 0.91f), true).color = new Color(0.9f, 0.95f, 1f, 0.45f);
             CreateSpriteButton(p, "Back", Catalog.Get("ui_btn_back"), new Vector2(0.03f, 0.90f), new Vector2(0.15f, 0.98f), () => GM.SetScreen(GameScreenState.Lobby));
-            CreateText(p, "Title", "CHƯƠNG 1: PHÁO ĐÀI", 38, Color.white, TextAlignmentOptions.Center, new Vector2(0.18f, 0.90f), new Vector2(0.85f, 0.98f));
+            CreatePillLabel(p, "Title", "CHƯƠNG 1: PHÁO ĐÀI", 36, new Color(1f, 0.92f, 0.45f), new Vector2(0.19f, 0.905f), new Vector2(0.84f, 0.975f));
 
-            // 10 node positions along winding path
+            // 10 node positions along winding mountain path
             Vector2[] nodes = {
-                new Vector2(0.50f, 0.80f), new Vector2(0.68f, 0.72f), new Vector2(0.32f, 0.65f),
-                new Vector2(0.65f, 0.58f), new Vector2(0.35f, 0.51f), new Vector2(0.68f, 0.44f),
-                new Vector2(0.32f, 0.37f), new Vector2(0.65f, 0.30f), new Vector2(0.35f, 0.23f),
-                new Vector2(0.50f, 0.16f)
+                new Vector2(0.50f, 0.78f), new Vector2(0.70f, 0.70f), new Vector2(0.30f, 0.63f),
+                new Vector2(0.68f, 0.56f), new Vector2(0.32f, 0.49f), new Vector2(0.70f, 0.42f),
+                new Vector2(0.30f, 0.35f), new Vector2(0.68f, 0.28f), new Vector2(0.32f, 0.21f),
+                new Vector2(0.50f, 0.14f)
             };
 
+            // Draw glowing path connectors between consecutive stage nodes FIRST (behind medallions)
+            for (int i = 0; i < nodes.Length - 1; i++)
+            {
+                Vector2 a = new Vector2(nodes[i].x * 1080f, nodes[i].y * 1747f);
+                Vector2 b = new Vector2(nodes[i + 1].x * 1080f, nodes[i + 1].y * 1747f);
+                Vector2 mid = (a + b) * 0.5f;
+                float dist = Vector2.Distance(a, b);
+                float angle = Mathf.Atan2(b.y - a.y, b.x - a.x) * Mathf.Rad2Deg;
+
+                var segGo = new GameObject($"Path_{i}", typeof(RectTransform), typeof(Image));
+                segGo.transform.SetParent(p, false);
+                var segRt = segGo.GetComponent<RectTransform>();
+                segRt.anchorMin = Vector2.zero;
+                segRt.anchorMax = Vector2.zero;
+                segRt.sizeDelta = new Vector2(dist, i == 0 ? 18f : 14f);
+                segRt.anchoredPosition = mid;
+                segRt.localRotation = Quaternion.Euler(0, 0, angle);
+                segGo.GetComponent<Image>().color = i == 0
+                    ? new Color(1f, 0.85f, 0.28f, 0.92f)
+                    : new Color(0.55f, 0.72f, 0.92f, 0.65f);
+            }
+
+            // Stage medallions (NO empty flat squares!)
             for (int i = 0; i < 10; i++)
             {
                 bool unlocked = i == 0;
                 bool isBoss = i == 9;
                 Vector2 pos = nodes[i];
-                float r = isBoss ? 0.085f : 0.062f;
-                var col = unlocked ? new Color(0.95f, 0.65f, 0.12f) : (isBoss ? new Color(0.65f, 0.18f, 0.25f) : new Color(0.28f, 0.35f, 0.45f));
-                var btn = CreateColoredButton(p, $"Stage_{i + 1}", col,
-                    new Vector2(pos.x - r, pos.y - r * 0.65f),
-                    new Vector2(pos.x + r, pos.y + r * 0.65f),
-                    unlocked ? (Action)(() => GM.StartNewBattle()) : () => { },
-                    out _,
-                    isBoss ? "BOSS\n10" : (unlocked ? "1\nCHƠI" : $"{i + 1}\nKhóa"));
+                float rx = isBoss ? 0.095f : 0.072f;
+                float ry = isBoss ? 0.056f : 0.044f;
+
+                var medSprite = Catalog.Get(isBoss ? "ui_btn_ultimate" : (unlocked ? "ui_btn_rhythm" : "ui_btn_pause"));
+                var img = CreateSpriteImage(p, $"Stage_{i + 1}", medSprite,
+                    new Vector2(pos.x - rx, pos.y - ry),
+                    new Vector2(pos.x + rx, pos.y + ry), true);
+                img.color = unlocked ? new Color(1f, 0.92f, 0.55f) : (isBoss ? new Color(1f, 0.45f, 0.45f) : new Color(0.52f, 0.58f, 0.68f, 0.92f));
+
+                var btn = img.gameObject.AddComponent<Button>();
+                btn.targetGraphic = img;
                 btn.interactable = unlocked;
+                if (unlocked) btn.onClick.AddListener(() => GM.StartNewBattle());
+
+                if (isBoss)
+                {
+                    CreateSpriteImage(img.rectTransform, "BossEmblem", Catalog.Get("boss_dragon"), new Vector2(0.12f, 0.22f), new Vector2(0.88f, 0.92f), true);
+                    CreatePillLabel(p, $"SLbl_{i}", "BOSS 10", 20, new Color(1f, 0.82f, 0.4f), new Vector2(pos.x - 0.09f, pos.y - ry - 0.025f), new Vector2(pos.x + 0.09f, pos.y - ry + 0.005f));
+                }
+                else
+                {
+                    CreateText(img.rectTransform, "Num", unlocked ? "1" : $"{i + 1}", unlocked ? 36 : 28, unlocked ? Color.white : new Color(0.85f, 0.88f, 0.94f), TextAlignmentOptions.Center, Vector2.zero, Vector2.one);
+                    if (unlocked)
+                        CreatePillLabel(p, $"SLbl_{i}", "CHƠI NGAY", 18, Color.yellow, new Vector2(pos.x - 0.09f, pos.y - ry - 0.026f), new Vector2(pos.x + 0.09f, pos.y - ry + 0.004f));
+                }
 
                 if (i == 0)
                 {
                     for (int s = 0; s < 3; s++)
-                        _stage1Stars[s] = CreateSpriteImage(p, $"S1Star_{s}", Catalog.Get("ui_star_off"), new Vector2(pos.x - 0.065f + s * 0.045f, pos.y + 0.045f), new Vector2(pos.x - 0.025f + s * 0.045f, pos.y + 0.085f), true);
+                        _stage1Stars[s] = CreateSpriteImage(p, $"S1Star_{s}", Catalog.Get("ui_star_off"), new Vector2(pos.x - 0.068f + s * 0.048f, pos.y + ry + 0.002f), new Vector2(pos.x - 0.022f + s * 0.048f, pos.y + ry + 0.042f), true);
                 }
             }
 
-            CreateSpriteImage(p, "RewardChest", Catalog.Get("ui_chest"), new Vector2(0.75f, 0.06f), new Vector2(0.95f, 0.17f), true);
-            CreateText(p, "Diff", "Độ khó: Thường", 26, Color.white, TextAlignmentOptions.Left, new Vector2(0.05f, 0.04f), new Vector2(0.45f, 0.09f));
-            _chapterStarsText = CreateText(p, "TotalStars", "Tổng sao: 0 / 30", 28, Color.yellow, TextAlignmentOptions.Center, new Vector2(0.32f, 0.04f), new Vector2(0.74f, 0.09f));
+            // Bottom progress strip
+            var foot = CreateBox(p, "ChapterFooter", new Vector2(0.03f, 0.015f), new Vector2(0.97f, 0.088f), new Color(0.05f, 0.12f, 0.22f, 0.92f));
+            CreateText(foot, "Diff", "Độ khó: Thường\nTiến trình: 1/10 màn", 22, Color.white, TextAlignmentOptions.Left, new Vector2(0.04f, 0.08f), new Vector2(0.46f, 0.92f));
+            _chapterStarsText = CreateText(foot, "TotalStars", "Tổng sao: 0 / 30", 26, Color.yellow, TextAlignmentOptions.Center, new Vector2(0.42f, 0.08f), new Vector2(0.78f, 0.92f));
+            CreateSpriteImage(p, "RewardChest", Catalog.Get("ui_chest"), new Vector2(0.77f, 0.025f), new Vector2(0.95f, 0.135f), true);
         }
 
         private void BuildBattleHudPanel()
@@ -541,61 +592,65 @@ namespace Game2.Gameplay
             var p = CreateTransparentRoot(_safeRoot, "BattleHudScreen");
             _battleHudPanel = p.gameObject;
 
-            // Top bar (y 91%-98.5%)
-            var wallBg = CreateBox(p, "WallHpBg", new Vector2(0.04f, 0.92f), new Vector2(0.64f, 0.975f), new Color(0.08f, 0.12f, 0.18f, 0.9f));
+            // Top bar using ui_bar_wall sprite frame (no flat green rectangle!)
+            var wallFrame = CreateSpriteImage(p, "WallHpFrame", Catalog.Get("ui_bar_wall"), new Vector2(0.02f, 0.915f), new Vector2(0.65f, 0.985f), false);
+            var fillBg = CreateBox(wallFrame.rectTransform, "FillTrack", new Vector2(0.14f, 0.28f), new Vector2(0.93f, 0.72f), new Color(0.06f, 0.09f, 0.14f, 0.85f));
             var fillGo = new GameObject("Fill", typeof(RectTransform), typeof(Image));
-            fillGo.transform.SetParent(wallBg, false);
+            fillGo.transform.SetParent(fillBg, false);
             _wallHpFill = fillGo.GetComponent<Image>();
             _wallHpFill.color = new Color(0.25f, 0.9f, 0.35f);
             _wallHpFill.type = Image.Type.Filled;
             _wallHpFill.fillMethod = Image.FillMethod.Horizontal;
-            StretchFull(_wallHpFill.rectTransform, 4);
-            _wallHpText = CreateText(wallBg, "WallHpTxt", "THÀNH 5000 / 5000", 26, Color.white, TextAlignmentOptions.Center, Vector2.zero, Vector2.one);
+            StretchFull(_wallHpFill.rectTransform, 2);
+            _wallHpText = CreateText(fillBg, "WallHpTxt", "THÀNH 5000 / 5000", 24, Color.white, TextAlignmentOptions.Center, Vector2.zero, Vector2.one);
 
-            var wavePill = CreateBox(p, "WavePill", new Vector2(0.66f, 0.92f), new Vector2(0.84f, 0.975f), new Color(0.08f, 0.12f, 0.22f, 0.88f));
-            _waveText = CreateText(wavePill, "WaveTxt", "ĐỢT 1/6", 26, new Color(1f, 0.9f, 0.4f), TextAlignmentOptions.Center, Vector2.zero, Vector2.one);
+            var wavePill = CreateStyledPanel(p, "WavePill", new Vector2(0.66f, 0.922f), new Vector2(0.845f, 0.978f), new Color(0.08f, 0.16f, 0.30f, 0.94f), new Color(0.92f, 0.74f, 0.28f, 0.95f));
+            _waveText = CreateText(wavePill, "WaveTxt", "ĐỢT 1/6", 25, new Color(1f, 0.9f, 0.4f), TextAlignmentOptions.Center, Vector2.zero, Vector2.one);
 
             CreateSpriteButton(p, "PauseBtn", Catalog.Get("ui_btn_pause"), new Vector2(0.86f, 0.915f), new Vector2(0.975f, 0.985f), () => GM.TogglePause());
 
-            // Boss HP bar (hidden unless Boss active)
-            var bossBg = CreateBox(p, "BossBar", new Vector2(0.14f, 0.855f), new Vector2(0.86f, 0.902f), new Color(0.18f, 0.05f, 0.08f, 0.9f));
-            _bossBarRoot = bossBg.gameObject;
+            // Boss HP bar using crimson-tinted ui_bar_wall sprite frame (hidden unless Boss active)
+            var bossFrame = CreateSpriteImage(p, "BossBarFrame", Catalog.Get("ui_bar_wall"), new Vector2(0.11f, 0.845f), new Vector2(0.89f, 0.912f), false);
+            bossFrame.color = new Color(1f, 0.62f, 0.58f);
+            _bossBarRoot = bossFrame.gameObject;
+            var bTrack = CreateBox(bossFrame.rectTransform, "BossTrack", new Vector2(0.13f, 0.28f), new Vector2(0.93f, 0.72f), new Color(0.15f, 0.04f, 0.06f, 0.9f));
             var bfGo = new GameObject("BossFill", typeof(RectTransform), typeof(Image));
-            bfGo.transform.SetParent(bossBg, false);
+            bfGo.transform.SetParent(bTrack, false);
             _bossHpFill = bfGo.GetComponent<Image>();
-            _bossHpFill.color = new Color(0.95f, 0.22f, 0.28f);
+            _bossHpFill.color = new Color(0.95f, 0.22f, 0.25f);
             _bossHpFill.type = Image.Type.Filled;
             _bossHpFill.fillMethod = Image.FillMethod.Horizontal;
-            StretchFull(_bossHpFill.rectTransform, 4);
-            _bossHpText = CreateText(bossBg, "BossTxt", "BOSS", 24, Color.white, TextAlignmentOptions.Center, Vector2.zero, Vector2.one);
+            StretchFull(_bossHpFill.rectTransform, 2);
+            _bossHpText = CreateText(bTrack, "BossTxt", "BOSS RỒNG TỐI", 22, Color.white, TextAlignmentOptions.Center, Vector2.zero, Vector2.one);
             _bossBarRoot.SetActive(false);
 
             // Mini performance HUD (tiny corner)
-            _perfMiniText = CreateText(p, "PerfMini", "60 FPS | Q:0", 18, new Color(0.85f, 0.95f, 1f, 0.75f), TextAlignmentOptions.Left, new Vector2(0.04f, 0.88f), new Vector2(0.35f, 0.915f));
+            _perfMiniText = CreateText(p, "PerfMini", "60 FPS | Q:0", 18, new Color(0.9f, 0.96f, 1f, 0.85f), TextAlignmentOptions.Left, new Vector2(0.04f, 0.885f), new Vector2(0.35f, 0.915f));
 
-            // Bottom-left: Chain xN, milestone bar, battle gold (NO meta currency!)
-            var leftBox = CreateBox(p, "ChainGoldBox", new Vector2(0.03f, 0.025f), new Vector2(0.45f, 0.16f), new Color(0.06f, 0.14f, 0.24f, 0.86f));
-            _chainText = CreateText(leftBox, "ChainTxt", "Chuỗi x0", 34, new Color(1f, 0.85f, 0.2f), TextAlignmentOptions.Left, new Vector2(0.08f, 0.56f), new Vector2(0.65f, 0.92f));
-            _activeTierText = CreateText(leftBox, "TierTxt", "", 20, new Color(0.45f, 0.95f, 1f), TextAlignmentOptions.Right, new Vector2(0.55f, 0.56f), new Vector2(0.94f, 0.92f));
+            // Bottom-left: Chain xN, ui_bar_chain sprite frame, battle gold (NO meta currency!)
+            var leftBox = CreateStyledPanel(p, "ChainGoldBox", new Vector2(0.03f, 0.025f), new Vector2(0.46f, 0.165f), new Color(0.06f, 0.14f, 0.25f, 0.92f), new Color(0.32f, 0.72f, 0.95f, 0.9f));
+            _chainText = CreateText(leftBox, "ChainTxt", "Chuỗi x0", 34, new Color(1f, 0.86f, 0.22f), TextAlignmentOptions.Left, new Vector2(0.07f, 0.58f), new Vector2(0.65f, 0.92f));
+            _activeTierText = CreateText(leftBox, "TierTxt", "", 20, new Color(0.45f, 0.95f, 1f), TextAlignmentOptions.Right, new Vector2(0.50f, 0.58f), new Vector2(0.94f, 0.92f));
 
-            var cBarBg = CreateBox(leftBox, "ChainBarBg", new Vector2(0.08f, 0.36f), new Vector2(0.92f, 0.52f), new Color(0.05f, 0.08f, 0.14f, 0.9f));
+            var cBarFrame = CreateSpriteImage(leftBox, "ChainBarFrame", Catalog.Get("ui_bar_chain"), new Vector2(0.05f, 0.30f), new Vector2(0.95f, 0.58f), false);
+            var cTrack = CreateBox(cBarFrame.rectTransform, "ChainTrack", new Vector2(0.11f, 0.26f), new Vector2(0.89f, 0.74f), new Color(0.05f, 0.08f, 0.14f, 0.82f));
             var cfGo = new GameObject("Fill", typeof(RectTransform), typeof(Image));
-            cfGo.transform.SetParent(cBarBg, false);
+            cfGo.transform.SetParent(cTrack, false);
             _chainFill = cfGo.GetComponent<Image>();
-            _chainFill.color = new Color(0.25f, 0.82f, 1f);
+            _chainFill.color = new Color(0.25f, 0.88f, 1f);
             _chainFill.type = Image.Type.Filled;
             _chainFill.fillMethod = Image.FillMethod.Horizontal;
-            StretchFull(_chainFill.rectTransform, 2);
+            StretchFull(_chainFill.rectTransform, 1);
 
-            _milestoneText = CreateText(leftBox, "MilestoneTxt", "Mốc: 10", 20, new Color(0.85f, 0.9f, 1f), TextAlignmentOptions.Right, new Vector2(0.50f, 0.08f), new Vector2(0.94f, 0.34f));
-            CreateSpriteImage(leftBox, "GoldIcon", Catalog.Get("ui_icon_gold"), new Vector2(0.06f, 0.06f), new Vector2(0.20f, 0.34f), true);
-            _battleGoldText = CreateText(leftBox, "GoldTxt", "Vàng: 150", 25, new Color(1f, 0.9f, 0.35f), TextAlignmentOptions.Left, new Vector2(0.21f, 0.06f), new Vector2(0.62f, 0.34f));
+            _milestoneText = CreateText(leftBox, "MilestoneTxt", "Mốc: 10", 20, new Color(0.88f, 0.92f, 1f), TextAlignmentOptions.Right, new Vector2(0.52f, 0.05f), new Vector2(0.94f, 0.30f));
+            CreateSpriteImage(leftBox, "GoldIcon", Catalog.Get("ui_icon_gold"), new Vector2(0.06f, 0.05f), new Vector2(0.20f, 0.30f), true);
+            _battleGoldText = CreateText(leftBox, "GoldTxt", "Vàng: 150", 25, new Color(1f, 0.9f, 0.35f), TextAlignmentOptions.Left, new Vector2(0.21f, 0.05f), new Vector2(0.62f, 0.30f));
 
             // Bottom-right: LARGE Rhythm button (20% width) + single Ultimate button (13% width above/left)
             _rhythmBtn = CreateSpriteButton(p, "RhythmBtn", Catalog.Get("ui_btn_rhythm"), new Vector2(0.76f, 0.03f), new Vector2(0.97f, 0.16f), () => GM.OnRhythmTap());
             _rhythmBtnRing = CreateSpriteImage(_rhythmBtn.GetComponent<RectTransform>(), "BeatRing", Catalog.Get("fx_rhythm_ring"), Vector2.zero, Vector2.one, true);
             _rhythmBtnRing.raycastTarget = false;
-            CreateText(_rhythmBtn.GetComponent<RectTransform>(), "Lbl", "NHỊP", 24, Color.white, TextAlignmentOptions.Bottom, new Vector2(0, -0.20f), new Vector2(1, 0.25f));
+            CreatePillLabel(_rhythmBtn.GetComponent<RectTransform>(), "Lbl", "NHỊP", 22, Color.white, new Vector2(0.15f, -0.22f), new Vector2(0.85f, 0.12f));
 
             _ultBtn = CreateSpriteButton(p, "UltimateBtn", Catalog.Get("ui_btn_ultimate"), new Vector2(0.61f, 0.09f), new Vector2(0.75f, 0.18f), () => GM.TryCastUltimate());
             _ultCostText = CreateText(_ultBtn.GetComponent<RectTransform>(), "UltLbl", "Thiếu 50", 20, new Color(1f, 0.92f, 0.5f), TextAlignmentOptions.Bottom, new Vector2(-0.15f, -0.25f), new Vector2(1.15f, 0.18f));
@@ -609,16 +664,17 @@ namespace Game2.Gameplay
             CreateText(p, "Title", "NÂNG CẤP GIỮA ĐỢT", 42, new Color(1f, 0.88f, 0.25f), TextAlignmentOptions.Center, new Vector2(0.08f, 0.72f), new Vector2(0.92f, 0.79f));
             _upgradeGoldText = CreateText(p, "Gold", "Vàng trận: 150", 30, Color.yellow, TextAlignmentOptions.Center, new Vector2(0.20f, 0.665f), new Vector2(0.80f, 0.715f));
 
-            // 3 Upgrade cards (y 34% - 65%)
+            // 3 Large Upgrade cards with prominent sprite icons (y 34% - 66%)
             for (int i = 0; i < 3; i++)
             {
                 int idx = i;
-                float x0 = 0.04f + i * 0.315f;
-                float x1 = x0 + 0.295f;
-                var card = CreateSpriteImage(p, $"Card_{i}", Catalog.Get("ui_card_empty"), new Vector2(x0, 0.35f), new Vector2(x1, 0.65f), false);
-                _cardTitle[i] = CreateText(card.rectTransform, "T", "Thẻ", 24, new Color(1f, 0.92f, 0.35f), TextAlignmentOptions.Center, new Vector2(0.08f, 0.68f), new Vector2(0.92f, 0.92f));
-                _cardDesc[i] = CreateText(card.rectTransform, "D", "Mô tả", 21, Color.white, TextAlignmentOptions.Center, new Vector2(0.08f, 0.32f), new Vector2(0.92f, 0.66f));
-                _cardBtn[i] = CreateColoredButton(card.rectTransform, "B", new Color(0.22f, 0.78f, 0.32f), new Vector2(0.10f, 0.08f), new Vector2(0.90f, 0.27f),
+                float x0 = 0.035f + i * 0.318f;
+                float x1 = x0 + 0.298f;
+                var card = CreateSpriteImage(p, $"Card_{i}", Catalog.Get("ui_card_empty"), new Vector2(x0, 0.34f), new Vector2(x1, 0.66f), false);
+                _cardIcon[i] = CreateSpriteImage(card.rectTransform, "Icon", Catalog.Get("fx_bullet"), new Vector2(0.20f, 0.64f), new Vector2(0.80f, 0.91f), true);
+                _cardTitle[i] = CreateText(card.rectTransform, "T", "Thẻ", 26, new Color(1f, 0.92f, 0.35f), TextAlignmentOptions.Center, new Vector2(0.06f, 0.44f), new Vector2(0.94f, 0.64f));
+                _cardDesc[i] = CreateText(card.rectTransform, "D", "Mô tả", 22, Color.white, TextAlignmentOptions.Center, new Vector2(0.08f, 0.25f), new Vector2(0.92f, 0.44f));
+                _cardBtn[i] = CreateColoredButton(card.rectTransform, "B", new Color(0.22f, 0.78f, 0.32f), new Vector2(0.10f, 0.06f), new Vector2(0.90f, 0.23f),
                     () => { if (idx < _currentOffered.Count) GM.TryBuyCard(_currentOffered[idx]); }, out _cardBtnTxt[i], "Mua");
             }
 
@@ -697,20 +753,45 @@ namespace Game2.Gameplay
             var p = CreateBox(_safeRoot, "ResultScreen", Vector2.zero, Vector2.one, new Color(0.02f, 0.05f, 0.12f, 0.88f));
             _resultPanel = p.gameObject;
 
-            var card = CreateBox(p, "Card", new Vector2(0.10f, 0.22f), new Vector2(0.90f, 0.78f), new Color(0.08f, 0.18f, 0.32f, 0.96f));
-            _resultTitle = CreateText(card, "Title", "CHIẾN THẮNG!", 50, Color.yellow, TextAlignmentOptions.Center, new Vector2(0.05f, 0.80f), new Vector2(0.95f, 0.95f));
+            var card = CreateStyledPanel(p, "Card", new Vector2(0.08f, 0.20f), new Vector2(0.92f, 0.80f), new Color(0.08f, 0.18f, 0.32f, 0.97f), new Color(0.95f, 0.78f, 0.28f, 0.95f));
+            _resultTitle = CreateText(card, "Title", "CHIẾN THẮNG!", 52, Color.yellow, TextAlignmentOptions.Center, new Vector2(0.05f, 0.82f), new Vector2(0.95f, 0.95f));
 
             var starsRow = CreateTransparentRoot(card, "StarsRow");
-            SetAnchors(starsRow, new Vector2(0.22f, 0.63f), new Vector2(0.78f, 0.78f));
+            SetAnchors(starsRow, new Vector2(0.20f, 0.65f), new Vector2(0.80f, 0.80f));
             _resultStarsRow = starsRow.gameObject;
             for (int i = 0; i < 3; i++)
                 _resultStars[i] = CreateSpriteImage(starsRow, $"Star_{i}", Catalog.Get("ui_star_on"), new Vector2(i * 0.34f, 0.05f), new Vector2(i * 0.34f + 0.32f, 0.95f), true);
 
-            _resultDetails = CreateText(card, "Details", "", 28, Color.white, TextAlignmentOptions.Center, new Vector2(0.06f, 0.36f), new Vector2(0.94f, 0.62f));
-            _resultRewards = CreateText(card, "Rewards", "", 28, new Color(1f, 0.9f, 0.35f), TextAlignmentOptions.Center, new Vector2(0.06f, 0.22f), new Vector2(0.94f, 0.35f));
+            _resultDetails = CreateText(card, "Details", "", 27, Color.white, TextAlignmentOptions.Center, new Vector2(0.06f, 0.40f), new Vector2(0.94f, 0.64f));
 
-            CreateColoredButton(card, "Retry", new Color(0.22f, 0.75f, 0.32f), new Vector2(0.08f, 0.06f), new Vector2(0.48f, 0.18f), () => GM.StartNewBattle(), out _, "Chơi lại");
-            CreateColoredButton(card, "Lobby", new Color(0.24f, 0.52f, 0.88f), new Vector2(0.52f, 0.06f), new Vector2(0.92f, 0.18f), () => GM.ShowLobbyDemoStand(), out _, "Về sảnh");
+            var rwIcons = CreateTransparentRoot(card, "RewardIcons");
+            SetAnchors(rwIcons, new Vector2(0.24f, 0.29f), new Vector2(0.76f, 0.39f));
+            _resultRewardsIconsRow = rwIcons.gameObject;
+            CreateSpriteImage(rwIcons, "BlueIcon", Catalog.Get("ui_icon_blue"), new Vector2(0.02f, 0.05f), new Vector2(0.28f, 0.95f), true);
+            CreateSpriteImage(rwIcons, "DiaIcon", Catalog.Get("ui_icon_diamond"), new Vector2(0.37f, 0.05f), new Vector2(0.63f, 0.95f), true);
+            CreateSpriteImage(rwIcons, "ChestIcon", Catalog.Get("ui_chest"), new Vector2(0.72f, 0.05f), new Vector2(0.98f, 0.95f), true);
+
+            _resultRewards = CreateText(card, "Rewards", "", 26, new Color(1f, 0.9f, 0.35f), TextAlignmentOptions.Center, new Vector2(0.06f, 0.21f), new Vector2(0.94f, 0.29f));
+
+            var defUpg = CreateColoredButton(card, "DefeatUpgrade", new Color(0.94f, 0.56f, 0.14f), new Vector2(0.22f, 0.14f), new Vector2(0.78f, 0.215f), () => GM.SetScreen(GameScreenState.Character), out _, "Nâng cấp Súng & Tháp");
+            _defeatUpgradeBtnGo = defUpg.gameObject;
+            _defeatUpgradeBtnGo.SetActive(false);
+
+            CreateColoredButton(card, "Retry", new Color(0.22f, 0.75f, 0.32f), new Vector2(0.08f, 0.04f), new Vector2(0.48f, 0.125f), () => GM.StartNewBattle(), out _, "Chơi lại");
+            CreateColoredButton(card, "Lobby", new Color(0.24f, 0.52f, 0.88f), new Vector2(0.52f, 0.04f), new Vector2(0.92f, 0.125f), () => GM.ShowLobbyDemoStand(), out _, "Về sảnh");
+        }
+
+        private Sprite GetUpgradeIcon(UpgradeCardId id)
+        {
+            return id switch
+            {
+                UpgradeCardId.HeroDamage => Catalog.Get("fx_bullet"),
+                UpgradeCardId.TowerDamage => Catalog.Get("tower_machine"),
+                UpgradeCardId.WallMaxHp => Catalog.Get("wall_full"),
+                UpgradeCardId.DurableChain => Catalog.Get("fx_chain_flame"),
+                UpgradeCardId.UltimateDiscount => Catalog.Get("ui_btn_ultimate"),
+                _ => Catalog.Get("ui_icon_gold")
+            };
         }
 
         // ===== UI FACTORY HELPERS =====
@@ -780,12 +861,59 @@ namespace Game2.Gameplay
 
         private static Button CreateColoredButton(Transform parent, string name, Color color, Vector2 min, Vector2 max, Action onClick, out TMP_Text label, string text)
         {
-            var box = CreateBox(parent, name, min, max, color);
+            var box = CreateStyledPanel(parent, name, min, max, color, Color.Lerp(color, Color.white, 0.45f));
             var btn = box.gameObject.AddComponent<Button>();
             btn.targetGraphic = box.GetComponent<Image>();
             if (onClick != null) btn.onClick.AddListener(() => onClick());
-            label = CreateText(box, "Label", text, 24, Color.white, TextAlignmentOptions.Center, new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.95f));
+            label = CreateText(box, "Label", text, 24, Color.white, TextAlignmentOptions.Center, new Vector2(0.06f, 0.06f), new Vector2(0.94f, 0.94f));
             return btn;
+        }
+
+        private static RectTransform CreateStyledPanel(Transform parent, string name, Vector2 min, Vector2 max, Color fill, Color border)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(parent, false);
+            var rt = go.GetComponent<RectTransform>();
+            SetAnchors(rt, min, max);
+            var img = go.GetComponent<Image>();
+            img.sprite = CreateBeveledPillSprite(fill, border);
+            img.type = Image.Type.Sliced;
+            img.color = Color.white;
+            return rt;
+        }
+
+        private static TMP_Text CreatePillLabel(Transform parent, string name, string text, float fontSize, Color color, Vector2 min, Vector2 max)
+        {
+            var pill = CreateStyledPanel(parent, $"{name}_Bg", min, max, new Color(0.04f, 0.10f, 0.20f, 0.86f), new Color(0.75f, 0.62f, 0.28f, 0.78f));
+            return CreateText(pill, name, text, fontSize, color, TextAlignmentOptions.Center, Vector2.zero, Vector2.one);
+        }
+
+        private static Sprite CreateBeveledPillSprite(Color fill, Color border)
+        {
+            const int w = 64, h = 40;
+            const int rad = 10;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    float dx = Mathf.Max(0, Mathf.Max(rad - x, x - (w - 1 - rad)));
+                    float dy = Mathf.Max(0, Mathf.Max(rad - y, y - (h - 1 - rad)));
+                    float dist = Mathf.Sqrt(dx * dx + dy * dy);
+                    if (dist > rad) { tex.SetPixel(x, y, Color.clear); continue; }
+                    if (dist > rad - 2.6f || x < 2 || x >= w - 2 || y < 2 || y >= h - 2)
+                    {
+                        tex.SetPixel(x, y, border);
+                    }
+                    else
+                    {
+                        float grad = Mathf.Lerp(0.84f, 1.14f, y / (float)(h - 1));
+                        tex.SetPixel(x, y, new Color(Mathf.Clamp01(fill.r * grad), Mathf.Clamp01(fill.g * grad), Mathf.Clamp01(fill.b * grad), fill.a));
+                    }
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(12, 12, 12, 12));
         }
 
         private static TMP_Text CreateText(Transform parent, string name, string text, float fontSize, Color color, TextAlignmentOptions align, Vector2 min, Vector2 max)
