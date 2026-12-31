@@ -300,5 +300,21 @@ namespace Game2.Tests
             var miss = judge.JudgeTap(1.95 + 0.260);
             Assert.AreEqual(RhythmGrade.Miss, miss.Grade);
         }
+
+        [Test]
+        public void Chain_ResultStats_TrackBestChainAndGradeCounts()
+        {
+            var chain = new ChainSystem();
+            chain.ApplyGrade(RhythmGrade.Great); // +2 => 2
+            chain.ApplyGrade(RhythmGrade.Great); // +2 => 4
+            chain.ApplyGrade(RhythmGrade.Good);  // +1 => 5
+            chain.ApplyGrade(RhythmGrade.Miss);  // -3 => 2
+
+            Assert.AreEqual(2, chain.CurrentChain);
+            Assert.AreEqual(5, chain.BestChain);
+            Assert.AreEqual(2, chain.GreatCount);
+            Assert.AreEqual(1, chain.GoodCount);
+            Assert.AreEqual(1, chain.MissCount);
+        }
     }
 }

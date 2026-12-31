@@ -54,6 +54,7 @@ namespace Game2.Gameplay
         public int LastChainDelta { get; private set; }
         public float LastChainDeltaTimer { get; private set; }
         public float WallHitAlertTimer { get; private set; }
+        public int RealShieldBreaks { get; private set; }
         public double BattleRealtime => _battleRealtime;
         public EnemyUnit CurrentTarget { get; private set; }
         public RhythmGrade LastGrade { get; private set; } = RhythmGrade.None;
@@ -170,6 +171,7 @@ namespace Game2.Gameplay
             LastChainDelta = 0;
             LastChainDeltaTimer = 0f;
             WallHitAlertTimer = 0f;
+            RealShieldBreaks = 0;
             LastGrade = RhythmGrade.None;
             _allWavesSpawned = false;
             _battleRealtime = 0.0;
@@ -538,6 +540,21 @@ namespace Game2.Gameplay
             return res;
         }
 
+        public void ResetBossTelegraphForCapture()
+        {
+            BossTelegraphActive = false;
+            BossTelegraphProgress = 0f;
+            _bossTelegraphTimer = 0f;
+            _bossTelegraphCooldown = 4.0f;
+            var active = Battlefield.GetActiveEnemies();
+            for (int i = 0; i < active.Count; i++)
+            {
+                if (active[i].Def.kind == EnemyKind.Boss)
+                    Battlefield.UpdateBossTelegraphVisual(active[i], false, 0f, false, 0f, (float)_battleRealtime);
+            }
+            OnHudUpdated?.Invoke();
+        }
+
         public void ForceBossTelegraphForCapture(float progress01 = 0.65f)
         {
             BossTelegraphActive = true;
@@ -777,6 +794,7 @@ namespace Game2.Gameplay
 
             if (res.BrokeShield)
             {
+                RealShieldBreaks++;
                 Audio.Play(SfxKind.ShieldBreak);
                 Battlefield.SpawnFx("fx_shield_break", e.Go.transform.position + Vector3.up * 0.65f, 0.52f, 0.48f, 1.15f, Color.white);
                 Battlefield.SpawnLayeredBlast(e.Go.transform.position + Vector3.up * 0.65f, 0.85f, new Color(0.45f, 0.96f, 1f), new Color(0.25f, 0.78f, 1f), 8, 2);
@@ -787,6 +805,7 @@ namespace Game2.Gameplay
             if (e.Def.kind == EnemyKind.Boss && BossWeakpointActive && grade == RhythmGrade.Great && !res.TriggeredBossStun)
             {
                 BossWeakpointHits = e.WeakpointGreatHits;
+                Battlefield.TriggerWeakpointPunch();
                 Battlefield.ShowCalloutText(e.Go.transform.position, $"ĐIỂM YẾU {e.WeakpointGreatHits}/3!", new Color(1f, 0.86f, 0.22f), 2.55f);
             }
 

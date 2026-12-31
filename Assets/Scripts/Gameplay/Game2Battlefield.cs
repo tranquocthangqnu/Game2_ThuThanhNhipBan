@@ -16,7 +16,7 @@ namespace Game2.Gameplay
         public const float SpawnY = -7.0f;
         public const float LaneHalfWidth = 3.25f;
         public const float WorldWidth = 9.0f;
-        public const int MaxParticlePoolSize = 64; // strictly <= 150 active particles
+        public const int MaxParticlePoolSize = 110; // strictly <= 150 active particles
 
         private Transform _root;
         private SpriteRenderer _skySr, _mountainSr, _courtyardSr, _courtyardExtSr, _wallSr, _wallDangerSr, _heroSr;
@@ -73,8 +73,11 @@ namespace Game2.Gameplay
         private Sprite _ringThickSprite;
         private Sprite _ringThinSprite;
         private Sprite _beamSprite;
+        private Sprite _starSprite;
         private Sprite _softMistSprite;
         private Sprite _wallShadowGradSprite;
+        private Transform _poolRoot;
+        private float _weakpointHitPunchTimer;
 
         public int ActiveEnemyCount { get; private set; }
         public int ActiveBulletCount { get; private set; }
@@ -105,6 +108,7 @@ namespace Game2.Gameplay
             _ringThickSprite = CreateRingSprite(128, 0.78f, 0.96f);
             _ringThinSprite = CreateRingSprite(128, 0.86f, 0.96f);
             _beamSprite = CreateBeamSprite(64, 16);
+            _starSprite = CreateStarSprite(32);
             _softMistSprite = CreateVerticalMistSprite(32, 64);
             _wallShadowGradSprite = CreateTopShadowGradSprite(32, 64);
 
@@ -257,50 +261,49 @@ namespace Game2.Gameplay
             _rhythmRingRoot = new GameObject("TargetRhythmRingRig").transform;
             _rhythmRingRoot.SetParent(_root, false);
 
-            // 1. Dark backing disc so ring separates strongly from stone, grass, and enemies
-            _ringBackDisc = AddRingChild("BackDisc", _solidDiscSprite, 2.05f, new Color(0.03f, 0.06f, 0.12f, 0.56f), 44);
-            // 2. Fixed Good zone ring (crisp cyan-emerald)
-            _ringGoodZone = AddRingChild("GoodZone", _ringThickSprite, 1.38f, new Color(0.18f, 0.95f, 0.65f, 0.85f), 45);
-            // 3. Fixed Great zone ring + bright golden reticle dot
-            _ringGreatZone = AddRingChild("GreatZone", _ringThickSprite, 0.78f, new Color(1f, 0.86f, 0.22f, 0.96f), 46);
-            _ringCenterDot = AddRingChild("CenterDot", _solidDiscSprite, 0.22f, new Color(1f, 0.96f, 0.58f, 1f), 47);
-            // 4. Contracting outer beat ring (sprite + thick high-contrast rim)
-            _ringContracting = AddRingChild("BeatSprite", Catalog.Get("fx_rhythm_ring"), 0.72f, new Color(0.35f, 0.96f, 1f, 0.92f), 47);
-            _ringContractingHalo = AddRingChild("BeatHalo", _ringThinSprite, 2.35f, new Color(0.35f, 0.96f, 1f, 0.98f), 48);
+            // Compact non-obscuring procedural ring (~10-15.5% of 9:16 screen width; NO opaque grey sprite disc!)
+            _ringBackDisc = AddRingChild("BackDisc", _solidDiscSprite, 0.94f, new Color(0.03f, 0.06f, 0.12f, 0.26f), 44);
+            _ringGoodZone = AddRingChild("GoodZone", _ringThickSprite, 0.90f, new Color(0.18f, 0.96f, 0.68f, 0.88f), 45);
+            _ringGreatZone = AddRingChild("GreatZone", _ringThickSprite, 0.52f, new Color(1f, 0.88f, 0.24f, 0.96f), 46);
+            _ringCenterDot = AddRingChild("CenterDot", _solidDiscSprite, 0.13f, new Color(1f, 0.96f, 0.60f, 1f), 47);
+            // Keep placeholder reference disabled so opaque fx_rhythm_ring never hides enemies or boss
+            _ringContracting = AddRingChild("BeatSprite", _ringThinSprite, 0.50f, Color.clear, 47);
+            _ringContracting.enabled = false;
+            _ringContractingHalo = AddRingChild("BeatHalo", _ringThinSprite, 1.44f, new Color(0.32f, 0.96f, 1f, 0.96f), 48);
 
-            // 5. Overheat world-space recovery bar + bold label below ring
+            // Compact overheat world-space recovery bar below ring
             _overheatWorldRoot = new GameObject("OverheatWorldBar");
             _overheatWorldRoot.transform.SetParent(_rhythmRingRoot, false);
-            _overheatWorldRoot.transform.localPosition = new Vector3(0f, -1.22f, 0f);
+            _overheatWorldRoot.transform.localPosition = new Vector3(0f, -0.76f, 0f);
 
             var bg = new GameObject("Bg").AddComponent<SpriteRenderer>();
             bg.transform.SetParent(_overheatWorldRoot.transform, false);
             bg.sprite = _whitePixelSprite;
             bg.color = new Color(0.12f, 0.03f, 0.03f, 0.94f);
-            bg.transform.localScale = new Vector3(2.1f, 0.24f, 1f);
+            bg.transform.localScale = new Vector3(1.45f, 0.20f, 1f);
             bg.sortingOrder = 48;
 
             _overheatBarFill = new GameObject("Fill").AddComponent<SpriteRenderer>();
             _overheatBarFill.transform.SetParent(_overheatWorldRoot.transform, false);
             _overheatBarFill.sprite = _whitePixelSprite;
             _overheatBarFill.color = new Color(1f, 0.24f, 0.14f, 1f);
-            _overheatBarFill.transform.localScale = new Vector3(2.0f, 0.16f, 1f);
+            _overheatBarFill.transform.localScale = new Vector3(1.36f, 0.13f, 1f);
             _overheatBarFill.sortingOrder = 49;
 
             var lblGo = new GameObject("Label");
             lblGo.transform.SetParent(_overheatWorldRoot.transform, false);
-            lblGo.transform.localPosition = new Vector3(0f, -0.34f, 0f);
+            lblGo.transform.localPosition = new Vector3(0f, -0.26f, 0f);
             _overheatLabel = lblGo.AddComponent<TMPro.TextMeshPro>();
             VietnameseFontHelper.ApplyTo(_overheatLabel);
             _overheatLabel.text = "QUÁ NHIỆT!";
-            _overheatLabel.fontSize = 3.8f;
+            _overheatLabel.fontSize = 3.0f;
             _overheatLabel.fontStyle = TMPro.FontStyles.Bold;
             _overheatLabel.color = new Color(1f, 0.88f, 0.25f, 1f);
             _overheatLabel.outlineWidth = 0.28f;
             _overheatLabel.outlineColor = new Color(0.35f, 0.02f, 0.02f, 1f);
             _overheatLabel.alignment = TMPro.TextAlignmentOptions.Center;
             _overheatLabel.sortingOrder = 50;
-            _overheatLabel.rectTransform.sizeDelta = new Vector2(3.6f, 0.7f);
+            _overheatLabel.rectTransform.sizeDelta = new Vector2(3.0f, 0.6f);
 
             _overheatWorldRoot.SetActive(false);
             _rhythmRingRoot.gameObject.SetActive(false);
@@ -322,6 +325,7 @@ namespace Game2.Gameplay
         {
             var poolRoot = new GameObject("Pools").transform;
             poolRoot.SetParent(_root, false);
+            _poolRoot = poolRoot;
 
             // Enemy pool (max 30 alive)
             for (int i = 0; i < Config.maxAliveEnemies; i++)
@@ -348,8 +352,36 @@ namespace Game2.Gameplay
                 climbHalo.sortingOrder = 2;
                 climbHalo.enabled = false;
 
+                // Dark silhouette outline backdrop (separates grey Armor golems & Boss from stone background)
+                var outline = new GameObject("OutlineBackdrop").AddComponent<SpriteRenderer>();
+                outline.transform.SetParent(go.transform, false);
+                outline.transform.localPosition = new Vector3(0f, -0.04f, 0f);
+                outline.transform.localScale = Vector3.one * 1.09f;
+                outline.color = new Color(0.05f, 0.06f, 0.11f, 0.92f);
+                outline.sortingOrder = 4;
+                outline.enabled = false;
+
                 var body = go.AddComponent<SpriteRenderer>();
                 body.sortingOrder = 5;
+
+                // Glowing amber-gold core/rune centered cleanly on Armor golem's chest plate
+                var coreGlow = new GameObject("CoreGlow").AddComponent<SpriteRenderer>();
+                coreGlow.transform.SetParent(go.transform, false);
+                coreGlow.transform.localPosition = new Vector3(0.0f, 0.70f, 0f);
+                coreGlow.transform.localScale = Vector3.one * 0.34f;
+                coreGlow.sprite = _circleSprite;
+                coreGlow.color = new Color(1f, 0.56f, 0.12f, 0.88f);
+                coreGlow.sortingOrder = 6;
+                coreGlow.enabled = false;
+
+                var corePin = new GameObject("CorePinpoint").AddComponent<SpriteRenderer>();
+                corePin.transform.SetParent(go.transform, false);
+                corePin.transform.localPosition = new Vector3(0.0f, 0.70f, 0f);
+                corePin.transform.localScale = Vector3.one * 0.11f;
+                corePin.sprite = _solidDiscSprite;
+                corePin.color = new Color(1f, 0.95f, 0.55f, 1f);
+                corePin.sortingOrder = 7;
+                corePin.enabled = false;
 
                 var shield = new GameObject("Shield").AddComponent<SpriteRenderer>();
                 shield.transform.SetParent(go.transform, false);
@@ -362,18 +394,20 @@ namespace Game2.Gameplay
 
                 var telegraph = new GameObject("TelegraphHalo").AddComponent<SpriteRenderer>();
                 telegraph.transform.SetParent(go.transform, false);
-                telegraph.transform.localPosition = new Vector3(0f, 0.10f, 0f);
-                telegraph.transform.localScale = new Vector3(1.55f, 0.48f, 1f);
+                telegraph.transform.localPosition = new Vector3(0f, 0.08f, 0f);
+                telegraph.transform.localScale = new Vector3(1.55f, 0.44f, 1f);
                 telegraph.sprite = _ringThickSprite;
                 telegraph.color = new Color(1f, 0.16f, 0.16f, 0f);
                 telegraph.sortingOrder = 3;
                 telegraph.enabled = false;
 
+                // Compact chest weakpoint reticle normalized on boss_dragon chest star (y = 0.77)
                 var weak = new GameObject("Weakpoint").AddComponent<SpriteRenderer>();
                 weak.transform.SetParent(go.transform, false);
-                weak.transform.localPosition = new Vector3(0f, 0.85f, 0f);
-                weak.transform.localScale = Vector3.one * 0.26f;
+                weak.transform.localPosition = new Vector3(0f, 0.77f, 0f);
                 weak.sprite = Catalog.Get("fx_weakpoint");
+                float wpNorm = weak.sprite != null ? 0.72f / Mathf.Max(0.1f, weak.sprite.bounds.size.x) : 0.24f;
+                weak.transform.localScale = Vector3.one * wpNorm;
                 weak.sortingOrder = 42;
                 weak.enabled = false;
 
@@ -402,61 +436,90 @@ namespace Game2.Gameplay
                 warnTmp.sortingOrder = 27;
                 warnTmp.rectTransform.sizeDelta = new Vector2(1.0f, 1.0f);
 
-                // Boss Telegraph charge bar & label above boss head
-                var btRoot = new GameObject("BossTelegraphRoot");
-                btRoot.transform.SetParent(go.transform, false);
-                btRoot.transform.localPosition = new Vector3(0f, 1.98f, 0f);
+                // World-space Boss Slam Hazard Zone (on wall face/foot, separated from boss body!)
+                var slamRoot = new GameObject($"BossSlamZone_{i}");
+                slamRoot.transform.SetParent(poolRoot, false);
+                var slamFill = new GameObject("Fill").AddComponent<SpriteRenderer>();
+                slamFill.transform.SetParent(slamRoot.transform, false);
+                slamFill.sprite = _solidDiscSprite;
+                slamFill.color = new Color(0.95f, 0.10f, 0.10f, 0.28f);
+                slamFill.transform.localScale = new Vector3(3.4f, 1.15f, 1f);
+                slamFill.sortingOrder = 15;
+
+                var slamRing = new GameObject("Ring").AddComponent<SpriteRenderer>();
+                slamRing.transform.SetParent(slamRoot.transform, false);
+                slamRing.sprite = _ringThickSprite;
+                slamRing.color = new Color(1f, 0.26f, 0.14f, 0.92f);
+                slamRing.transform.localScale = new Vector3(3.6f, 1.25f, 1f);
+                slamRing.sortingOrder = 16;
+                slamRoot.SetActive(false);
+
+                // World-space Boss Telegraph charge bar & label (parented to poolRoot so scale stays crisp!)
+                var btRoot = new GameObject($"BossTelegraphRoot_{i}");
+                btRoot.transform.SetParent(poolRoot, false);
 
                 var btLabelGo = new GameObject("Label");
                 btLabelGo.transform.SetParent(btRoot.transform, false);
-                btLabelGo.transform.localPosition = new Vector3(0f, 0.34f, 0f);
+                btLabelGo.transform.localPosition = new Vector3(0f, 0.42f, 0f);
                 var btLabel = btLabelGo.AddComponent<TMPro.TextMeshPro>();
                 VietnameseFontHelper.ApplyTo(btLabel);
                 btLabel.text = "⚠ ĐÒN ĐẬP THÀNH!";
-                btLabel.fontSize = 2.8f;
+                btLabel.fontSize = 3.2f;
                 btLabel.fontStyle = TMPro.FontStyles.Bold;
                 btLabel.color = new Color(1f, 0.92f, 0.25f, 1f);
-                btLabel.outlineWidth = 0.26f;
+                btLabel.outlineWidth = 0.28f;
                 btLabel.outlineColor = new Color(0.4f, 0.02f, 0.02f, 1f);
                 btLabel.alignment = TMPro.TextAlignmentOptions.Center;
                 btLabel.sortingOrder = 52;
-                btLabel.rectTransform.sizeDelta = new Vector2(3.6f, 0.6f);
+                btLabel.rectTransform.sizeDelta = new Vector2(4.4f, 0.65f);
 
                 var btBarBg = new GameObject("BarBg").AddComponent<SpriteRenderer>();
                 btBarBg.transform.SetParent(btRoot.transform, false);
                 btBarBg.sprite = _whitePixelSprite;
                 btBarBg.color = new Color(0.14f, 0.03f, 0.04f, 0.94f);
-                btBarBg.transform.localScale = new Vector3(1.85f, 0.18f, 1f);
+                btBarBg.transform.localScale = new Vector3(2.20f, 0.20f, 1f);
                 btBarBg.sortingOrder = 51;
 
                 var btBarFill = new GameObject("BarFill").AddComponent<SpriteRenderer>();
                 btBarFill.transform.SetParent(btRoot.transform, false);
                 btBarFill.sprite = _whitePixelSprite;
                 btBarFill.color = new Color(1f, 0.28f, 0.12f, 1f);
-                btBarFill.transform.localScale = new Vector3(0.01f, 0.12f, 1f);
+                btBarFill.transform.localScale = new Vector3(0.01f, 0.14f, 1f);
                 btBarFill.sortingOrder = 52;
                 btRoot.SetActive(false);
 
-                // Boss Stun ring & label
+                // Boss Stun orbiting golden stars & label cleanly above horns (2.26 local Y)
                 var bsRoot = new GameObject("BossStunRoot");
                 bsRoot.transform.SetParent(go.transform, false);
-                bsRoot.transform.localPosition = new Vector3(0f, 1.92f, 0f);
+                bsRoot.transform.localPosition = new Vector3(0f, 2.26f, 0f);
 
                 var bsRing = new GameObject("StunRing").AddComponent<SpriteRenderer>();
                 bsRing.transform.SetParent(bsRoot.transform, false);
-                bsRing.transform.localPosition = new Vector3(0f, -0.32f, 0f);
-                bsRing.transform.localScale = new Vector3(1.45f, 0.42f, 1f);
+                bsRing.transform.localPosition = new Vector3(0f, -0.06f, 0f);
+                bsRing.transform.localScale = new Vector3(1.05f, 0.28f, 1f);
                 bsRing.sprite = _ringThickSprite;
-                bsRing.color = new Color(1f, 0.90f, 0.20f, 0.96f);
+                bsRing.color = new Color(1f, 0.90f, 0.20f, 0.65f);
                 bsRing.sortingOrder = 50;
+
+                var bsStars = new SpriteRenderer[3];
+                for (int s = 0; s < 3; s++)
+                {
+                    var st = new GameObject($"Star_{s}").AddComponent<SpriteRenderer>();
+                    st.transform.SetParent(bsRoot.transform, false);
+                    st.sprite = _starSprite;
+                    st.color = new Color(1f, 0.94f, 0.28f, 1f);
+                    st.transform.localScale = Vector3.one * 0.26f;
+                    st.sortingOrder = 52;
+                    bsStars[s] = st;
+                }
 
                 var bsLabelGo = new GameObject("Label");
                 bsLabelGo.transform.SetParent(bsRoot.transform, false);
-                bsLabelGo.transform.localPosition = new Vector3(0f, 0.38f, 0f);
+                bsLabelGo.transform.localPosition = new Vector3(0f, 0.34f, 0f);
                 var bsLabel = bsLabelGo.AddComponent<TMPro.TextMeshPro>();
                 VietnameseFontHelper.ApplyTo(bsLabel);
                 bsLabel.text = "⚡ CHOÁNG!";
-                bsLabel.fontSize = 3.2f;
+                bsLabel.fontSize = 2.6f;
                 bsLabel.fontStyle = TMPro.FontStyles.Bold;
                 bsLabel.color = new Color(1f, 0.94f, 0.25f, 1f);
                 bsLabel.outlineWidth = 0.26f;
@@ -487,19 +550,26 @@ namespace Game2.Gameplay
                 {
                     Go = go,
                     Body = body,
+                    OutlineBackdrop = outline,
                     Shadow = shadow,
                     ClimbHalo = climbHalo,
+                    CoreGlow = coreGlow,
+                    CorePinpoint = corePin,
                     ShieldOverlay = shield,
                     WeakpointOverlay = weak,
                     TelegraphHalo = telegraph,
                     ClimbWarningBg = warnBg,
                     ClimbWarning = warnTmp,
+                    BossSlamZoneRoot = slamRoot,
+                    BossSlamZoneFill = slamFill,
+                    BossSlamZoneRing = slamRing,
                     BossTelegraphRoot = btRoot,
                     BossTelegraphBarBg = btBarBg,
                     BossTelegraphBarFill = btBarFill,
                     BossTelegraphLabel = btLabel,
                     BossStunRoot = bsRoot,
                     BossStunRing = bsRing,
+                    BossStunStars = bsStars,
                     BossStunLabel = bsLabel,
                     HpBarRoot = hpRoot,
                     HpBarFill = hpFill
@@ -598,12 +668,20 @@ namespace Game2.Gameplay
 
         public void ClearAllDynamicEntities()
         {
-            for (int i = 0; i < _enemyPool.Count; i++) { _enemyPool[i].Active = false; _enemyPool[i].Go.SetActive(false); }
+            for (int i = 0; i < _enemyPool.Count; i++)
+            {
+                _enemyPool[i].Active = false;
+                _enemyPool[i].Go.SetActive(false);
+                if (_enemyPool[i].BossSlamZoneRoot != null) _enemyPool[i].BossSlamZoneRoot.SetActive(false);
+                if (_enemyPool[i].BossTelegraphRoot != null) _enemyPool[i].BossTelegraphRoot.SetActive(false);
+            }
             for (int i = 0; i < _bulletPool.Count; i++) { _bulletPool[i].Active = false; _bulletPool[i].Go.SetActive(false); }
             for (int i = 0; i < _fxPool.Count; i++) { _fxPool[i].Active = false; _fxPool[i].Go.SetActive(false); }
             for (int i = 0; i < _particlePool.Count; i++) { _particlePool[i].Active = false; _particlePool[i].Go.SetActive(false); }
             for (int i = 0; i < _popupPool.Count; i++) { _popupPool[i].Active = false; _popupPool[i].Go.SetActive(false); }
             _ultSeqActive = false;
+            _heroUltPoseTimer = 0f;
+            _heroShootPoseTimer = 0f;
             ActiveEnemyCount = 0;
             ActiveBulletCount = 0;
             ActiveFxCount = 0;
@@ -641,21 +719,35 @@ namespace Game2.Gameplay
 
                 e.ClimbFrames = GetClimbFrames(def.kind);
                 e.Body.sprite = (e.ClimbFrames != null && e.ClimbFrames[0] != null) ? e.ClimbFrames[0] : GetEnemySprite(def.kind);
-                e.Body.color = Color.white;
+                e.Body.color = def.kind == EnemyKind.Armor ? new Color(0.96f, 0.91f, 1.0f, 1f) : Color.white;
 
                 e.BaseScale = def.kind switch
                 {
-                    EnemyKind.Boss => 1.48f,
-                    EnemyKind.Armor => 0.78f,
+                    EnemyKind.Boss => 1.65f,
+                    EnemyKind.Armor => 0.82f,
                     EnemyKind.Shield => 0.68f,
                     EnemyKind.Explosive => 0.70f,
                     EnemyKind.Fast => 0.70f,
                     _ => 0.72f
                 };
 
+                if (e.OutlineBackdrop != null)
+                {
+                    bool useOutline = def.kind == EnemyKind.Armor || def.kind == EnemyKind.Boss;
+                    e.OutlineBackdrop.enabled = useOutline;
+                    e.OutlineBackdrop.sprite = e.Body.sprite;
+                    e.OutlineBackdrop.transform.localScale = Vector3.one * (def.kind == EnemyKind.Boss ? 1.04f : 1.09f);
+                    e.OutlineBackdrop.color = def.kind == EnemyKind.Boss
+                        ? new Color(0.06f, 0.04f, 0.12f, 0.55f)
+                        : new Color(0.05f, 0.06f, 0.11f, 0.92f);
+                }
+                if (e.CoreGlow != null) e.CoreGlow.enabled = def.kind == EnemyKind.Armor;
+                if (e.CorePinpoint != null) e.CorePinpoint.enabled = def.kind == EnemyKind.Armor;
+
                 e.ShieldOverlay.enabled = e.HasShield;
                 e.WeakpointOverlay.enabled = def.kind == EnemyKind.Boss;
                 if (e.TelegraphHalo != null) e.TelegraphHalo.enabled = false;
+                if (e.BossSlamZoneRoot != null) e.BossSlamZoneRoot.SetActive(false);
                 if (e.BossTelegraphRoot != null) e.BossTelegraphRoot.SetActive(false);
                 if (e.BossStunRoot != null) e.BossStunRoot.SetActive(false);
                 if (e.ClimbHalo != null) e.ClimbHalo.enabled = false;
@@ -707,23 +799,24 @@ namespace Game2.Gameplay
             string key = grade == RhythmGrade.Great ? "fx_great" : (grade == RhythmGrade.Good ? "fx_good" : "fx_miss");
             _judgmentPopupSr.sprite = Catalog.Get(key);
             _judgmentPopupSr.enabled = _judgmentPopupSr.sprite != null;
-            float scale = grade == RhythmGrade.Great ? 0.58f : (grade == RhythmGrade.Miss ? 0.54f : 0.50f);
+            float scale = grade == RhythmGrade.Great ? 0.50f : (grade == RhythmGrade.Miss ? 0.46f : 0.44f);
             _judgmentPopupSr.transform.localScale = Vector3.one * scale;
-            Vector3 jPos = new Vector3(Mathf.Clamp(_lastRingPos.x, -2.5f, 2.5f), Mathf.Clamp(_lastRingPos.y + 1.22f, -4.4f, 5.1f), 0f);
+            Vector3 jPos = new Vector3(Mathf.Clamp(_lastRingPos.x, -2.6f, 2.6f), Mathf.Clamp(_lastRingPos.y + 0.92f, -4.4f, 5.2f), 0f);
             _judgmentPopupSr.transform.position = jPos;
             _judgmentPopupSr.color = Color.white;
-            _judgmentPopupTimer = 0.58f;
+            _judgmentPopupTimer = 0.46f;
 
             if (_chainDeltaTmp != null && chainDelta != 0)
             {
                 _chainDeltaTmp.text = chainDelta > 0 ? $"+{chainDelta} CHUỖI" : $"{chainDelta} CHUỖI";
+                _chainDeltaTmp.fontSize = 4.2f;
                 _chainDeltaTmp.color = grade == RhythmGrade.Great
                     ? new Color(1f, 0.90f, 0.22f)
                     : (grade == RhythmGrade.Good ? new Color(0.32f, 0.98f, 0.72f) : new Color(1f, 0.30f, 0.26f));
-                // Place cleanly ABOVE the judgment banner so it NEVER touches the rhythm ring below!
-                _chainDeltaTmp.transform.position = jPos + new Vector3(0.0f, 0.62f, 0f);
+                // Place cleanly ABOVE the judgment banner so it never hides the compact rhythm ring
+                _chainDeltaTmp.transform.position = jPos + new Vector3(0.0f, 0.50f, 0f);
                 _chainDeltaTmp.gameObject.SetActive(true);
-                _chainDeltaTimer = 0.75f;
+                _chainDeltaTimer = 0.62f;
             }
         }
 
@@ -884,33 +977,40 @@ namespace Game2.Gameplay
             }
         }
 
+        public void TriggerWeakpointPunch()
+        {
+            _weakpointHitPunchTimer = 0.22f;
+        }
+
         public void SpawnLayeredBlast(Vector3 pos, float scale, Color coreColor, Color ringColor, int sparkCount, int smokeCount)
         {
             // Layer 1: fast bright core flash (brief so it doesn't blind)
-            SpawnParticle(_solidDiscSprite, pos, Vector3.zero, 0.16f, Vector3.one * (0.35f * scale), Vector3.one * (1.25f * scale), new Color(1f, 0.98f, 0.85f, 0.95f), new Color(coreColor.r, coreColor.g, coreColor.b, 0f), 35, 0f);
+            SpawnParticle(_solidDiscSprite, pos, Vector3.zero, 0.15f, Vector3.one * (0.34f * scale), Vector3.one * (1.28f * scale), new Color(1f, 0.98f, 0.88f, 0.96f), new Color(coreColor.r, coreColor.g, coreColor.b, 0f), 35, 0f);
             // Layer 2: rich explosion sprite fireball
             SpawnFx("fx_explosion", pos, 0.34f, 0.32f * scale, 0.95f * scale, coreColor, false, 33);
-            // Layer 3: expanding shockwave ring
-            SpawnParticle(_ringThickSprite, pos, Vector3.zero, 0.38f, Vector3.one * (0.45f * scale), Vector3.one * (2.65f * scale), ringColor, new Color(ringColor.r, ringColor.g, ringColor.b, 0f), 34, 0f);
+            // Layer 3: elliptical 2.5D ground shockwave ring
+            SpawnParticle(_ringThickSprite, pos, Vector3.zero, 0.40f, new Vector3(0.45f * scale, 0.30f * scale, 1f), new Vector3(2.75f * scale, 1.82f * scale, 1f), ringColor, new Color(ringColor.r, ringColor.g, ringColor.b, 0f), 34, 0f);
 
-            // Layer 4: radial sparks/shards
+            // Layer 4: crisp thin radial sparks + tumbling debris chunks
             int sparks = IsLowQuality ? Mathf.Max(3, sparkCount / 2) : sparkCount;
             for (int i = 0; i < sparks; i++)
             {
                 float ang = (i / (float)sparks) * Mathf.PI * 2f + UnityEngine.Random.Range(-0.22f, 0.22f);
                 float spd = UnityEngine.Random.Range(3.2f, 6.8f) * scale;
                 Vector3 vel = new Vector3(Mathf.Cos(ang) * spd, Mathf.Sin(ang) * spd, 0f);
-                Color sCol = i % 2 == 0 ? new Color(1f, 0.94f, 0.45f, 1f) : new Color(1f, 0.52f, 0.16f, 1f);
-                SpawnParticle(_beamSprite, pos, vel, UnityEngine.Random.Range(0.28f, 0.46f), new Vector3(0.55f * scale, 0.42f * scale, 1f), new Vector3(0.18f * scale, 0.10f * scale, 1f), sCol, new Color(sCol.r, sCol.g, sCol.b, 0f), 36, 4.2f, 0f);
-                // Orient spark along velocity
-                for (int p = _particlePool.Count - 1; p >= 0; p--)
-                {
-                    if (_particlePool[p].Active && _particlePool[p].Age == 0f)
-                    {
-                        _particlePool[p].Go.transform.rotation = Quaternion.Euler(0, 0, ang * Mathf.Rad2Deg);
-                        break;
-                    }
-                }
+                Color sCol = i % 2 == 0 ? new Color(1f, 0.94f, 0.48f, 1f) : new Color(1f, 0.54f, 0.16f, 1f);
+                SpawnParticle(_beamSprite, pos, vel, UnityEngine.Random.Range(0.28f, 0.46f), new Vector3(0.52f * scale, 0.14f * scale, 1f), new Vector3(0.16f * scale, 0.05f * scale, 1f), sCol, new Color(sCol.r, sCol.g, sCol.b, 0f), 36, 4.0f, 0f);
+                OrientLastSpawnedParticle(ang * Mathf.Rad2Deg);
+            }
+
+            int debris = IsLowQuality ? 2 : Mathf.Max(3, smokeCount);
+            for (int i = 0; i < debris; i++)
+            {
+                float ang = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+                float spd = UnityEngine.Random.Range(2.4f, 5.2f) * scale;
+                Vector3 vel = new Vector3(Mathf.Cos(ang) * spd, Mathf.Sin(ang) * spd + 0.8f, 0f);
+                Color dCol = i % 2 == 0 ? new Color(0.95f, 0.48f, 0.16f, 0.95f) : new Color(0.28f, 0.22f, 0.18f, 0.92f);
+                SpawnParticle(_solidDiscSprite, pos, vel, UnityEngine.Random.Range(0.38f, 0.56f), new Vector3(0.16f * scale, 0.10f * scale, 1f), new Vector3(0.08f * scale, 0.05f * scale, 1f), dCol, new Color(dCol.r, dCol.g, dCol.b, 0f), 36, 2.8f, UnityEngine.Random.Range(320f, 640f));
             }
 
             // Layer 5: soft lingering smoke puffs (low alpha so battlefield stays clean)
@@ -923,10 +1023,22 @@ namespace Game2.Gameplay
             }
         }
 
+        private void OrientLastSpawnedParticle(float angleDeg)
+        {
+            for (int p = _particlePool.Count - 1; p >= 0; p--)
+            {
+                if (_particlePool[p].Active && _particlePool[p].Age == 0f)
+                {
+                    _particlePool[p].Go.transform.rotation = Quaternion.Euler(0, 0, angleDeg);
+                    break;
+                }
+            }
+        }
+
         public void SpawnChainArc(Vector3 from, Vector3 to, Color color)
         {
-            SpawnBeam(from, to, new Color(1f, 0.95f, 0.55f, 0.98f), 0.72f, 0.36f, 35);
-            SpawnBeam(from, to, color, 1.35f, 0.42f, 34);
+            SpawnBeam(from, to, new Color(1f, 0.96f, 0.60f, 0.98f), 0.22f, 0.32f, 35);
+            SpawnBeam(from, to, color, 0.42f, 0.36f, 34);
             Vector3 mid = (from + to) * 0.5f;
             SpawnFx("fx_lightning", mid, 0.32f, 0.35f, 0.62f, new Color(1f, 0.78f, 0.25f, 0.95f), false, 35);
             SpawnLayeredBlast(to, 0.68f, new Color(1f, 0.78f, 0.28f), new Color(1f, 0.48f, 0.12f), 5, 2);
@@ -947,7 +1059,7 @@ namespace Game2.Gameplay
             _ultSeqActive = true;
             _ultSeqAge = 0f;
             _ultSeqPhase = 0;
-            _ultCenter = new Vector3(0f, -1.6f, 0f);
+            _ultCenter = new Vector3(0f, -1.75f, 0f);
             _ultTargetPositions.Clear();
             if (targets != null)
             {
@@ -958,13 +1070,15 @@ namespace Game2.Gameplay
             TriggerHeroShootPose(true);
             ShakeScreen(0.32f);
 
-            // Phase 1 (t = 0.00): Ignition beam from Hero to center + charge rings + target lightning beams
+            // Phase 1 (t = 0.00): Hero muzzle charge + 3 thin converging volley bolts + target lightning tendrils (NO flat giant slab!)
             Vector3 heroPos = GetHeroMuzzlePos();
-            SpawnParticle(_ringThickSprite, heroPos, Vector3.zero, 0.28f, Vector3.one * 0.35f, Vector3.one * 1.95f, new Color(1f, 0.90f, 0.28f, 0.98f), new Color(1f, 0.55f, 0.12f, 0f), 36, 0f);
-            SpawnBeam(heroPos, _ultCenter, new Color(1f, 0.92f, 0.42f, 1f), 1.45f, 0.34f, 35);
-            SpawnBeam(heroPos, _ultCenter, new Color(0.35f, 0.95f, 1f, 0.95f), 2.15f, 0.38f, 34);
-            for (int i = 0; i < _ultTargetPositions.Count; i++)
-                SpawnBeam(_ultCenter, _ultTargetPositions[i], new Color(0.45f, 0.96f, 1f, 0.95f), 0.78f, 0.38f, 35);
+            SpawnParticle(_ringThickSprite, heroPos, Vector3.zero, 0.24f, Vector3.one * 0.28f, Vector3.one * 1.35f, new Color(1f, 0.90f, 0.28f, 0.98f), new Color(1f, 0.55f, 0.12f, 0f), 36, 0f);
+            SpawnFx("fx_muzzle", heroPos, 0.22f, 0.35f, 0.85f, new Color(1f, 0.95f, 0.65f, 1f), false, 36);
+            SpawnBeam(heroPos + new Vector3(-0.25f, 0f, 0f), _ultCenter, new Color(0.40f, 0.96f, 1f, 0.95f), 0.16f, 0.18f, 35);
+            SpawnBeam(heroPos, _ultCenter, new Color(1f, 0.94f, 0.52f, 1f), 0.24f, 0.18f, 36);
+            SpawnBeam(heroPos + new Vector3(0.25f, 0f, 0f), _ultCenter, new Color(0.40f, 0.96f, 1f, 0.95f), 0.16f, 0.18f, 35);
+            for (int i = 0; i < _ultTargetPositions.Count && i < 6; i++)
+                SpawnBeam(_ultCenter, _ultTargetPositions[i], new Color(0.45f, 0.96f, 1f, 0.90f), 0.14f, 0.22f, 35);
         }
 
         private void TickUltimateSequence(float dt)
@@ -972,47 +1086,62 @@ namespace Game2.Gameplay
             if (!_ultSeqActive) return;
             _ultSeqAge += dt;
 
-            if (_ultSeqPhase == 0 && _ultSeqAge >= 0.08f)
+            if (_ultSeqPhase == 0 && _ultSeqAge >= 0.07f)
             {
                 _ultSeqPhase = 1;
-                // Phase 2: Multi-layer blast core + double shockwave rings + 20 radial sparks + target lightning
-                SpawnParticle(_solidDiscSprite, _ultCenter, Vector3.zero, 0.18f, Vector3.one * 0.75f, Vector3.one * 2.55f, new Color(1f, 0.99f, 0.92f, 0.95f), new Color(1f, 0.72f, 0.22f, 0f), 36, 0f);
-                SpawnFx("fx_ultimate", _ultCenter, 0.42f, 0.65f, 1.85f, Color.white, false, 34);
-                SpawnParticle(_ringThickSprite, _ultCenter, Vector3.zero, 0.48f, Vector3.one * 0.65f, Vector3.one * 4.55f, new Color(1f, 0.85f, 0.25f, 0.96f), new Color(1f, 0.42f, 0.10f, 0f), 35, 0f);
-                SpawnParticle(_ringThinSprite, _ultCenter, Vector3.zero, 0.54f, Vector3.one * 0.85f, Vector3.one * 5.65f, new Color(0.32f, 0.95f, 1f, 0.92f), new Color(0.18f, 0.55f, 1f, 0f), 33, 0f);
+                // Phase 2: Ground scorch crater + white-hot core + fireball + starburst + DOUBLE elliptical ground shockwaves + 14 rays + 8 tumbling debris chunks
+                SpawnParticle(_circleSprite, _ultCenter, Vector3.zero, 0.85f, new Vector3(1.20f, 0.75f, 1f), new Vector3(3.10f, 1.85f, 1f), new Color(0.14f, 0.07f, 0.04f, 0.62f), new Color(0.08f, 0.06f, 0.05f, 0f), 29, 0f);
+                SpawnParticle(_solidDiscSprite, _ultCenter, Vector3.zero, 0.20f, Vector3.one * 0.45f, Vector3.one * 1.85f, new Color(1f, 0.99f, 0.92f, 0.96f), new Color(1f, 0.72f, 0.22f, 0f), 36, 0f);
+                SpawnFx("fx_explosion", _ultCenter, 0.36f, 0.40f, 1.35f, new Color(1f, 0.86f, 0.48f, 0.96f), false, 33);
+                SpawnFx("fx_ultimate", _ultCenter, 0.44f, 0.48f, 1.65f, Color.white, false, 34);
+                SpawnParticle(_ringThickSprite, _ultCenter, Vector3.zero, 0.46f, new Vector3(0.55f, 0.34f, 1f), new Vector3(3.85f, 2.30f, 1f), new Color(1f, 0.84f, 0.22f, 0.98f), new Color(1f, 0.42f, 0.10f, 0f), 35, 0f);
+                SpawnParticle(_ringThinSprite, _ultCenter, Vector3.zero, 0.56f, new Vector3(0.75f, 0.46f, 1f), new Vector3(5.10f, 3.05f, 1f), new Color(0.35f, 0.96f, 1f, 0.94f), new Color(0.18f, 0.55f, 1f, 0f), 34, 0f);
 
-                int sparks = IsLowQuality ? 10 : 20;
-                for (int i = 0; i < sparks; i++)
+                int rays = IsLowQuality ? 8 : 14;
+                for (int i = 0; i < rays; i++)
                 {
-                    float ang = (i / (float)sparks) * Mathf.PI * 2f + UnityEngine.Random.Range(-0.15f, 0.15f);
-                    float spd = UnityEngine.Random.Range(4.8f, 9.5f);
+                    float ang = (i / (float)rays) * Mathf.PI * 2f + UnityEngine.Random.Range(-0.14f, 0.14f);
+                    float spd = UnityEngine.Random.Range(4.5f, 9.2f);
                     Vector3 vel = new Vector3(Mathf.Cos(ang) * spd, Mathf.Sin(ang) * spd, 0f);
-                    Color sc = i % 3 == 0 ? new Color(0.45f, 0.98f, 1f, 1f) : new Color(1f, 0.90f, 0.30f, 1f);
-                    SpawnParticle(_beamSprite, _ultCenter, vel, UnityEngine.Random.Range(0.36f, 0.56f), new Vector3(0.85f, 0.55f, 1f), new Vector3(0.22f, 0.12f, 1f), sc, new Color(sc.r, sc.g, sc.b, 0f), 36, 3.6f);
-                    for (int p = _particlePool.Count - 1; p >= 0; p--)
-                    {
-                        if (_particlePool[p].Active && _particlePool[p].Age == 0f)
-                        {
-                            _particlePool[p].Go.transform.rotation = Quaternion.Euler(0, 0, ang * Mathf.Rad2Deg);
-                            break;
-                        }
-                    }
+                    Color sc = i % 3 == 0 ? new Color(0.45f, 0.98f, 1f, 1f) : new Color(1f, 0.90f, 0.32f, 1f);
+                    SpawnParticle(_beamSprite, _ultCenter, vel, UnityEngine.Random.Range(0.34f, 0.54f), new Vector3(0.62f, 0.14f, 1f), new Vector3(0.20f, 0.05f, 1f), sc, new Color(sc.r, sc.g, sc.b, 0f), 36, 3.4f);
+                    OrientLastSpawnedParticle(ang * Mathf.Rad2Deg);
+                }
+
+                int debris = IsLowQuality ? 4 : 8;
+                for (int i = 0; i < debris; i++)
+                {
+                    float ang = (i / (float)debris) * Mathf.PI * 2f + UnityEngine.Random.Range(-0.25f, 0.25f);
+                    float spd = UnityEngine.Random.Range(3.2f, 6.6f);
+                    Vector3 vel = new Vector3(Mathf.Cos(ang) * spd, Mathf.Sin(ang) * spd * 0.72f + 1.0f, 0f);
+                    Color dc = i % 2 == 0 ? new Color(1f, 0.58f, 0.16f, 0.96f) : new Color(0.24f, 0.20f, 0.18f, 0.95f);
+                    SpawnParticle(_solidDiscSprite, _ultCenter, vel, UnityEngine.Random.Range(0.48f, 0.68f), new Vector3(0.22f, 0.14f, 1f), new Vector3(0.10f, 0.06f, 1f), dc, new Color(dc.r, dc.g, dc.b, 0f), 36, 2.4f, UnityEngine.Random.Range(360f, 720f));
                 }
 
                 for (int i = 0; i < _ultTargetPositions.Count && i < 6; i++)
-                    SpawnFx("fx_lightning", _ultTargetPositions[i], 0.34f, 0.42f, 0.72f, Color.white, false, 35);
+                    SpawnFx("fx_lightning", _ultTargetPositions[i], 0.32f, 0.38f, 0.68f, Color.white, false, 35);
             }
 
             if (_ultSeqPhase == 1 && _ultSeqAge >= 0.22f)
             {
                 _ultSeqPhase = 2;
-                // Phase 3: Warm lingering smoke puffs & embers (low alpha, fast clean dissipation)
-                int puffs = IsLowQuality ? 4 : 8;
+                // Phase 3: Trailing golden shockwave ripple + soft smoke + rising embers
+                SpawnParticle(_ringThinSprite, _ultCenter, Vector3.zero, 0.42f, new Vector3(1.40f, 0.85f, 1f), new Vector3(5.40f, 3.25f, 1f), new Color(1f, 0.82f, 0.28f, 0.60f), new Color(1f, 0.48f, 0.14f, 0f), 33, 0f);
+
+                int puffs = IsLowQuality ? 4 : 6;
                 for (int i = 0; i < puffs; i++)
                 {
-                    Vector3 off = new Vector3(UnityEngine.Random.Range(-1.8f, 1.8f), UnityEngine.Random.Range(-1.1f, 1.1f), 0f);
-                    Vector3 vel = new Vector3(off.x * 0.45f, UnityEngine.Random.Range(0.7f, 1.5f), 0f);
-                    SpawnParticle(_circleSprite, _ultCenter + off, vel, 0.65f, Vector3.one * 0.65f, Vector3.one * 1.9f, new Color(0.28f, 0.24f, 0.22f, 0.36f), new Color(0.18f, 0.20f, 0.24f, 0f), 31, 1.5f);
+                    Vector3 off = new Vector3(UnityEngine.Random.Range(-1.6f, 1.6f), UnityEngine.Random.Range(-0.9f, 0.9f), 0f);
+                    Vector3 vel = new Vector3(off.x * 0.42f, UnityEngine.Random.Range(0.7f, 1.4f), 0f);
+                    SpawnParticle(_circleSprite, _ultCenter + off, vel, 0.65f, Vector3.one * 0.65f, Vector3.one * 1.85f, new Color(0.28f, 0.24f, 0.22f, 0.36f), new Color(0.18f, 0.20f, 0.24f, 0f), 31, 1.5f);
+                }
+
+                int embers = IsLowQuality ? 4 : 8;
+                for (int i = 0; i < embers; i++)
+                {
+                    Vector3 off = new Vector3(UnityEngine.Random.Range(-2.1f, 2.1f), UnityEngine.Random.Range(-1.0f, 0.8f), 0f);
+                    Vector3 vel = new Vector3(UnityEngine.Random.Range(-0.7f, 0.7f), UnityEngine.Random.Range(1.4f, 2.8f), 0f);
+                    SpawnParticle(_solidDiscSprite, _ultCenter + off, vel, UnityEngine.Random.Range(0.55f, 0.78f), Vector3.one * 0.14f, Vector3.one * 0.04f, new Color(1f, 0.86f, 0.32f, 0.95f), new Color(1f, 0.35f, 0.10f, 0f), 36, 1.0f);
                 }
                 _ultSeqActive = false;
             }
@@ -1112,7 +1241,8 @@ namespace Game2.Gameplay
                 if (_chainDeltaTimer <= 0f) _chainDeltaTmp.gameObject.SetActive(false);
             }
 
-            // Multi-layer world rhythm ring: ALWAYS visible during active Battle!
+            // Compact multi-layer world rhythm ring: always visible during active Battle, never obscures target or boss
+            if (_weakpointHitPunchTimer > 0f) _weakpointHitPunchTimer = Mathf.Max(0f, _weakpointHitPunchTimer - dt);
             if (_rhythmRingRoot != null)
             {
                 _rhythmRingRoot.gameObject.SetActive(isBattleActive);
@@ -1120,7 +1250,9 @@ namespace Game2.Gameplay
                 {
                     if (target != null && target.Active)
                     {
-                        float yOff = target.Def.kind == EnemyKind.Boss ? 0.85f : 0.55f;
+                        float yOff = target.Def.kind == EnemyKind.Boss
+                            ? (0.77f * target.Go.transform.localScale.y)
+                            : 0.52f;
                         _lastRingPos = target.Go.transform.position + Vector3.up * yOff;
                     }
                     else
@@ -1130,9 +1262,8 @@ namespace Game2.Gameplay
                     _rhythmRingRoot.position = _lastRingPos;
 
                     bool inGreatWindow = beatProgress01 > 0.86f || beatProgress01 < 0.14f;
-                    float shrinkScale = Mathf.Lerp(1.05f, 0.34f, beatProgress01);
-                    _ringContracting.transform.localScale = Vector3.one * shrinkScale;
-                    _ringContractingHalo.transform.localScale = Vector3.one * (shrinkScale * 3.1f);
+                    float haloDiam = Mathf.Lerp(1.44f, 0.46f, beatProgress01);
+                    _ringContractingHalo.transform.localScale = Vector3.one * haloDiam;
 
                     if (isOverheated)
                     {
@@ -1140,24 +1271,22 @@ namespace Game2.Gameplay
                         _ringGoodZone.color = new Color(0.85f, 0.22f, 0.12f, 0.55f);
                         _ringGreatZone.color = hot;
                         _ringCenterDot.color = new Color(1f, 0.55f, 0.15f, 1f);
-                        _ringContracting.color = hot;
                         _ringContractingHalo.color = hot;
                         _overheatWorldRoot.SetActive(true);
                         float fill = Mathf.Clamp01(overheatProgress01);
-                        _overheatBarFill.transform.localScale = new Vector3(2.0f * fill, 0.16f, 1f);
-                        _overheatBarFill.transform.localPosition = new Vector3(-1.0f + fill, 0f, 0f);
+                        _overheatBarFill.transform.localScale = new Vector3(1.36f * fill, 0.13f, 1f);
+                        _overheatBarFill.transform.localPosition = new Vector3(-0.68f + fill * 0.68f, 0f, 0f);
                     }
                     else
                     {
-                        _ringGoodZone.color = new Color(0.18f, 0.95f, 0.65f, 0.82f);
+                        _ringGoodZone.color = new Color(0.18f, 0.96f, 0.68f, 0.88f);
                         _ringGreatZone.color = inGreatWindow
                             ? new Color(1f, 0.96f, 0.38f, 1f)
-                            : new Color(1f, 0.84f, 0.20f, 0.90f);
-                        _ringCenterDot.color = new Color(1f, 0.96f, 0.58f, 1f);
+                            : new Color(1f, 0.88f, 0.24f, 0.92f);
+                        _ringCenterDot.color = new Color(1f, 0.96f, 0.60f, 1f);
                         Color outer = inGreatWindow
                             ? new Color(1f, 0.92f, 0.25f, 1f)
                             : new Color(0.32f, 0.96f, 1f, 0.94f);
-                        _ringContracting.color = outer;
                         _ringContractingHalo.color = outer;
                         _overheatWorldRoot.SetActive(false);
                     }
@@ -1246,22 +1375,36 @@ namespace Game2.Gameplay
 
             if (stunned)
             {
+                if (boss.BossSlamZoneRoot != null) boss.BossSlamZoneRoot.SetActive(false);
                 if (boss.BossTelegraphRoot != null) boss.BossTelegraphRoot.SetActive(false);
                 if (boss.TelegraphHalo != null) boss.TelegraphHalo.enabled = false;
                 if (boss.WeakpointOverlay != null) boss.WeakpointOverlay.enabled = false;
                 if (boss.BossStunRoot != null)
                 {
                     boss.BossStunRoot.SetActive(true);
+                    boss.BossStunRoot.transform.localPosition = new Vector3(0f, 2.26f, 0f);
                     if (boss.BossStunRing != null)
                     {
-                        float wob = 1.42f + 0.14f * Mathf.Sin(animTime * 9f);
-                        boss.BossStunRing.transform.localScale = new Vector3(wob, 0.44f, 1f);
-                        boss.BossStunRing.transform.localRotation = Quaternion.Euler(0, 0, Mathf.Sin(animTime * 6f) * 8f);
+                        float wob = 1.05f + 0.08f * Mathf.Sin(animTime * 8f);
+                        boss.BossStunRing.transform.localScale = new Vector3(wob, 0.28f, 1f);
+                        boss.BossStunRing.transform.localRotation = Quaternion.Euler(0, 0, Mathf.Sin(animTime * 5f) * 6f);
+                    }
+                    if (boss.BossStunStars != null)
+                    {
+                        for (int s = 0; s < boss.BossStunStars.Length; s++)
+                        {
+                            var st = boss.BossStunStars[s];
+                            if (st == null) continue;
+                            float a = animTime * 4.5f + (s / (float)boss.BossStunStars.Length) * Mathf.PI * 2f;
+                            st.transform.localPosition = new Vector3(Mathf.Cos(a) * 0.56f, -0.06f + Mathf.Sin(a) * 0.14f, 0f);
+                            st.transform.localRotation = Quaternion.Euler(0, 0, animTime * 140f + s * 40f);
+                        }
                     }
                     if (boss.BossStunLabel != null)
                         boss.BossStunLabel.text = $"⚡ CHOÁNG {stunRemaining:0.0}s";
                 }
-                boss.Body.color = new Color(1f, 0.96f, 0.55f, 1f);
+                // Gentle warm-gold tint keeps dragon purple body & wings vivid
+                boss.Body.color = new Color(1f, 0.94f, 0.80f, 1f);
                 return;
             }
 
@@ -1269,43 +1412,70 @@ namespace Game2.Gameplay
             if (boss.WeakpointOverlay != null)
             {
                 boss.WeakpointOverlay.enabled = true;
-                float wp = 0.26f + 0.05f * Mathf.Abs(Mathf.Sin(animTime * 7f));
-                boss.WeakpointOverlay.transform.localScale = Vector3.one * wp;
-                boss.WeakpointOverlay.transform.localPosition = new Vector3(0f, 0.85f, 0f);
+                float wpBase = boss.WeakpointOverlay.sprite != null
+                    ? 0.72f / Mathf.Max(0.1f, boss.WeakpointOverlay.sprite.bounds.size.x)
+                    : 0.24f;
+                float punch = _weakpointHitPunchTimer > 0f ? 1.25f : 1.0f;
+                float pulse = 1.0f + 0.12f * Mathf.Abs(Mathf.Sin(animTime * 7f));
+                boss.WeakpointOverlay.transform.localScale = Vector3.one * (wpBase * pulse * punch);
+                boss.WeakpointOverlay.transform.localPosition = new Vector3(0f, 0.77f, 0f);
             }
 
             if (telegraphActive)
             {
                 float p = Mathf.Clamp01(progress01);
+                // Place Slam Danger Zone & Telegraph Bar on the WALL face/foot cleanly ABOVE boss horns!
+                float zoneY = Mathf.Clamp(Mathf.Max(WallFootY + 0.95f, boss.Y + 3.85f), WallFootY + 0.85f, WallTopY - 0.10f);
+                Vector3 zonePos = new Vector3(Mathf.Clamp(boss.X, -2.5f, 2.5f), zoneY, 0f);
+
+                if (boss.BossSlamZoneRoot != null)
+                {
+                    boss.BossSlamZoneRoot.SetActive(true);
+                    boss.BossSlamZoneRoot.transform.position = zonePos;
+                    float flash = 0.22f + 0.18f * Mathf.Abs(Mathf.Sin(animTime * 10f));
+                    if (boss.BossSlamZoneFill != null)
+                    {
+                        boss.BossSlamZoneFill.color = new Color(0.95f, 0.10f, 0.10f, flash);
+                        float fw = 3.2f + p * 0.6f;
+                        boss.BossSlamZoneFill.transform.localScale = new Vector3(fw, fw * 0.34f, 1f);
+                    }
+                    if (boss.BossSlamZoneRing != null)
+                    {
+                        float rw = 3.4f + p * 0.85f;
+                        boss.BossSlamZoneRing.transform.localScale = new Vector3(rw, rw * 0.35f, 1f);
+                        boss.BossSlamZoneRing.color = new Color(1f, 0.28f, 0.14f, 0.75f + 0.25f * Mathf.Abs(Mathf.Sin(animTime * 9f)));
+                    }
+                }
                 if (boss.BossTelegraphRoot != null)
                 {
                     boss.BossTelegraphRoot.SetActive(true);
+                    boss.BossTelegraphRoot.transform.position = zonePos + new Vector3(0f, 0.62f, 0f);
                     if (boss.BossTelegraphBarFill != null)
                     {
-                        float w = 1.76f * Mathf.Max(0.02f, p);
-                        boss.BossTelegraphBarFill.transform.localScale = new Vector3(w, 0.12f, 1f);
-                        boss.BossTelegraphBarFill.transform.localPosition = new Vector3(-0.88f + w * 0.5f, 0f, 0f);
+                        float w = 2.10f * Mathf.Max(0.02f, p);
+                        boss.BossTelegraphBarFill.transform.localScale = new Vector3(w, 0.14f, 1f);
+                        boss.BossTelegraphBarFill.transform.localPosition = new Vector3(-1.05f + w * 0.5f, 0f, 0f);
                     }
                 }
                 if (boss.TelegraphHalo != null)
                 {
                     boss.TelegraphHalo.enabled = true;
-                    float pulse = 0.55f + 0.40f * Mathf.Abs(Mathf.Sin(animTime * 9f));
-                    boss.TelegraphHalo.color = new Color(1f, 0.16f, 0.10f, pulse);
-                    float s = 1.75f + p * 0.55f;
-                    boss.TelegraphHalo.transform.localScale = new Vector3(s, s * 0.34f, 1f);
+                    boss.TelegraphHalo.color = new Color(1f, 0.18f, 0.12f, 0.45f);
+                    boss.TelegraphHalo.transform.localScale = new Vector3(1.65f, 0.48f, 1f);
                 }
-                boss.Body.color = Color.Lerp(Color.white, new Color(1f, 0.65f, 0.52f), p * 0.45f);
+                boss.Body.color = Color.Lerp(Color.white, new Color(1f, 0.78f, 0.70f), p * 0.35f);
             }
             else
             {
+                if (boss.BossSlamZoneRoot != null) boss.BossSlamZoneRoot.SetActive(false);
                 if (boss.BossTelegraphRoot != null) boss.BossTelegraphRoot.SetActive(false);
                 if (boss.TelegraphHalo != null)
                 {
                     boss.TelegraphHalo.enabled = true;
-                    boss.TelegraphHalo.color = new Color(1f, 0.22f, 0.18f, 0.24f);
-                    boss.TelegraphHalo.transform.localScale = new Vector3(1.65f, 0.50f, 1f);
+                    boss.TelegraphHalo.color = new Color(1f, 0.22f, 0.18f, 0.20f);
+                    boss.TelegraphHalo.transform.localScale = new Vector3(1.55f, 0.44f, 1f);
                 }
+                boss.Body.color = Color.white;
             }
         }
 
@@ -1315,11 +1485,33 @@ namespace Game2.Gameplay
             e.Go.transform.position = new Vector3(e.X, e.Y + bounce, 0f);
             float depth = Mathf.InverseLerp(WallTopY, SpawnY, e.Y);
             float scale = e.BaseScale * Mathf.Lerp(0.88f, 1.12f, depth);
-            e.Go.transform.localScale = Vector3.one * scale;
+            if (e.Def.kind == EnemyKind.Boss && e.StunTimer <= 0f)
+            {
+                // Subtle living wing-breathing scale
+                float sx = scale * (1f + 0.03f * Mathf.Sin(e.AnimTimer * 1.6f));
+                float sy = scale * (1f - 0.02f * Mathf.Sin(e.AnimTimer * 1.6f));
+                e.Go.transform.localScale = new Vector3(sx, sy, 1f);
+            }
+            else
+            {
+                e.Go.transform.localScale = Vector3.one * scale;
+            }
 
             int order = Mathf.Clamp(Mathf.RoundToInt((10f - e.Y) * 2f), 2, 24);
             e.Body.sortingOrder = order;
-            e.Shadow.sortingOrder = order - 1;
+            e.Shadow.sortingOrder = order - 2;
+            if (e.OutlineBackdrop != null && e.OutlineBackdrop.enabled)
+            {
+                e.OutlineBackdrop.sprite = e.Body.sprite;
+                e.OutlineBackdrop.sortingOrder = order - 1;
+            }
+            if (e.CoreGlow != null && e.CoreGlow.enabled)
+            {
+                e.CoreGlow.sortingOrder = order + 1;
+                float cp = 0.72f + 0.28f * Mathf.Abs(Mathf.Sin(e.AnimTimer * 2.2f));
+                e.CoreGlow.color = new Color(1f, 0.56f, 0.12f, 0.85f * cp);
+            }
+            if (e.CorePinpoint != null && e.CorePinpoint.enabled) e.CorePinpoint.sortingOrder = order + 2;
             e.ShieldOverlay.sortingOrder = order + 1;
             e.WeakpointOverlay.sortingOrder = 42;
 
@@ -1350,6 +1542,21 @@ namespace Game2.Gameplay
                     if (e.ClimbWarning != null) e.ClimbWarning.sortingOrder = order + 7;
                 }
             }
+            else if (e.Def.kind == EnemyKind.Boss)
+            {
+                e.Shadow.color = new Color(0f, 0f, 0f, 0.72f);
+                e.Shadow.transform.localScale = new Vector3(2.25f, 0.56f, 1f);
+                if (e.ClimbHalo != null) e.ClimbHalo.enabled = false;
+                if (e.ClimbWarningBg != null) e.ClimbWarningBg.gameObject.SetActive(false);
+            }
+            else if (e.Def.kind == EnemyKind.Armor)
+            {
+                // Stronger contact shadow grounding stone golem firmly off grey stone floor
+                e.Shadow.color = new Color(0f, 0f, 0f, 0.80f);
+                e.Shadow.transform.localScale = new Vector3(1.52f, 0.48f, 1f);
+                if (e.ClimbHalo != null) e.ClimbHalo.enabled = false;
+                if (e.ClimbWarningBg != null) e.ClimbWarningBg.gameObject.SetActive(false);
+            }
             else
             {
                 e.Shadow.color = new Color(0f, 0f, 0f, 0.58f);
@@ -1368,6 +1575,8 @@ namespace Game2.Gameplay
         {
             e.Active = false;
             e.Go.SetActive(false);
+            if (e.BossSlamZoneRoot != null) e.BossSlamZoneRoot.SetActive(false);
+            if (e.BossTelegraphRoot != null) e.BossTelegraphRoot.SetActive(false);
             RecountActive();
         }
 
@@ -1399,7 +1608,8 @@ namespace Game2.Gameplay
                 EnemyKind.Normal => Catalog.GetSequence("enemy_normal_climb", 4),
                 EnemyKind.Fast => Catalog.GetSequence("enemy_fast_climb", 4),
                 EnemyKind.Shield => Catalog.GetSequence("enemy_shield_climb", 4),
-                EnemyKind.Boss => Catalog.GetSequence("boss_climb", 4),
+                // Boss always renders vivid winged purple boss_dragon.png instead of pale-grey climb sheet
+                EnemyKind.Boss => null,
                 _ => null
             };
         }
@@ -1535,6 +1745,33 @@ namespace Game2.Gameplay
             }
             tex.Apply();
             return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), h);
+        }
+
+        private static Sprite CreateStarSprite(int size)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            float c = (size - 1) * 0.5f;
+            float outerR = size * 0.46f;
+            float innerR = size * 0.20f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = x - c;
+                    float dy = y - c;
+                    float dist = Mathf.Sqrt(dx * dx + dy * dy);
+                    float ang = Mathf.Atan2(dy, dx) - Mathf.PI * 0.5f;
+                    // 5-point star radius envelope
+                    float sector = Mathf.PI * 2f / 5f;
+                    float a = Mathf.Repeat(ang, sector) - sector * 0.5f;
+                    float t = Mathf.Abs(a) / (sector * 0.5f);
+                    float rLimit = Mathf.Lerp(innerR, outerR, t);
+                    float alpha = Mathf.Clamp01((rLimit - dist) * 1.4f);
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
         }
 
         private static Sprite CreateTopShadowGradSprite(int w, int h)

@@ -57,10 +57,10 @@ namespace Game2.Gameplay
         private GameObject _wallDangerBadge;
         private TMP_Text _wallHpText, _waveText;
         private TMP_Text _chainText, _chainDeltaText, _milestoneText, _battleGoldText, _ultCostText;
-        private Image _chainFill, _rhythmBtnRing;
-        private Image _rhythmOverheatRadial, _rhythmOverheatBarFill;
+        private Image _chainFill, _rhythmBtnIcon;
+        private Image _rhythmOverheatBarFill;
         private GameObject _rhythmOverheatBarRoot;
-        private Image _rhythmLblBg;
+        private Image _rhythmBtnBg;
         private TMP_Text _rhythmLblText;
         private Button _ultBtn, _rhythmBtn;
         private GameObject _bossBarRoot;
@@ -90,11 +90,17 @@ namespace Game2.Gameplay
         private Slider _offsetSlider;
         private TMP_Text _offsetValueText;
 
-        // Result
-        private TMP_Text _resultTitle, _resultDetails, _resultRewards;
-        private Image[] _resultStars = new Image[3];
+        // Result (enriched ornamental Victory/Defeat modal)
+        private Image _resultCardBg, _resultHeaderBand, _resultCrestImg;
+        private TMP_Text _resultTitle, _resultSubBanner;
+        private TMP_Text _resultWaveVal, _resultBestChainVal;
+        private TMP_Text _resultGreatVal, _resultGoodVal, _resultMissVal;
         private GameObject _resultStarsRow;
-        private GameObject _resultRewardsIconsRow;
+        private GameObject _resultDefeatBanner;
+        private Image[] _resultStars = new Image[3];
+        private GameObject _resultRewardsBox;
+        private TMP_Text _resultBlueVal, _resultDiaVal;
+        private GameObject _resultDefeatTipBox;
         private GameObject _defeatUpgradeBtnGo;
 
         private bool _built;
@@ -129,49 +135,44 @@ namespace Game2.Gameplay
                 if (_toastTimer <= 0f && _globalToastBg != null) _globalToastBg.SetActive(false);
             }
 
-            if (GM != null && GM.CurrentState == GameScreenState.Battle && _rhythmBtnRing != null)
+            if (GM != null && GM.CurrentState == GameScreenState.Battle && _rhythmBtnIcon != null)
             {
-                // Sync strictly to GM.BattleRealtime so Pause freezes the button beat ring too!
+                // Subtle secondary button pulse synced to BattleRealtime (NO second cyan rhythm ring!)
                 double now = GM.BattleRealtime;
                 float bp = GM.Rhythm.GetBeatProgress01(now);
                 bool overheated = GM.Rhythm.IsOverheated(now);
-                float sc = Mathf.Lerp(1.22f, 0.72f, bp);
-                _rhythmBtnRing.rectTransform.localScale = Vector3.one * sc;
+                bool nearBeat = bp > 0.86f || bp < 0.14f;
+                float sc = nearBeat ? 1.06f : 0.96f;
+                _rhythmBtnIcon.rectTransform.localScale = Vector3.one * sc;
 
                 if (overheated)
                 {
                     float ohP = GM.Rhythm.GetOverheatProgress01(now);
                     float rem = GM.Rhythm.GetOverheatRemaining(now);
-                    _rhythmBtnRing.color = new Color(1f, 0.25f, 0.14f, 0.96f);
-                    if (_rhythmOverheatRadial != null)
-                    {
-                        _rhythmOverheatRadial.gameObject.SetActive(true);
-                        _rhythmOverheatRadial.fillAmount = ohP;
-                    }
+                    if (_rhythmBtnBg != null) _rhythmBtnBg.color = new Color(0.66f, 0.14f, 0.12f, 0.96f);
+                    _rhythmBtnIcon.color = new Color(1f, 0.56f, 0.24f, 0.92f);
                     if (_rhythmOverheatBarRoot != null)
                     {
                         _rhythmOverheatBarRoot.SetActive(true);
                         _rhythmOverheatBarFill.fillAmount = ohP;
                     }
-                    if (_rhythmLblBg != null) _rhythmLblBg.color = new Color(0.92f, 0.16f, 0.12f, 1f);
                     if (_rhythmLblText != null)
                     {
-                        _rhythmLblText.text = $"QUÁ NHIỆT {rem:0.0}s";
+                        _rhythmLblText.text = $"HỒI {rem:0.0}s";
                         _rhythmLblText.color = new Color(1f, 0.94f, 0.30f);
                     }
                 }
                 else
                 {
-                    _rhythmBtnRing.color = (bp > 0.86f || bp < 0.14f)
-                        ? new Color(1f, 0.92f, 0.26f, 0.98f)
-                        : new Color(0.32f, 0.95f, 1f, 0.75f);
-                    if (_rhythmOverheatRadial != null) _rhythmOverheatRadial.gameObject.SetActive(false);
+                    if (_rhythmBtnBg != null) _rhythmBtnBg.color = Color.white;
+                    _rhythmBtnIcon.color = nearBeat
+                        ? new Color(1f, 0.92f, 0.34f, 1f)
+                        : new Color(0.95f, 0.86f, 0.58f, 0.94f);
                     if (_rhythmOverheatBarRoot != null) _rhythmOverheatBarRoot.SetActive(false);
-                    if (_rhythmLblBg != null) _rhythmLblBg.color = Color.white;
                     if (_rhythmLblText != null)
                     {
                         _rhythmLblText.text = "NHỊP";
-                        _rhythmLblText.color = Color.white;
+                        _rhythmLblText.color = nearBeat ? new Color(1f, 0.94f, 0.42f) : Color.white;
                     }
                 }
             }
@@ -455,35 +456,58 @@ namespace Game2.Gameplay
                 }
             }
 
-            // Result Modal (Victory & Defeat) — both show real Great/Good/Miss & BestChain!
+            // Result Modal (Victory & Defeat) — rich ornamental frame, structured stat chips, zero dead space
             if (GM.CurrentState == GameScreenState.Victory)
             {
                 _resultTitle.text = "CHIẾN THẮNG!";
-                _resultTitle.color = new Color(1f, 0.86f, 0.22f);
+                _resultTitle.color = new Color(1f, 0.90f, 0.30f);
+                if (_resultHeaderBand != null)
+                    _resultHeaderBand.sprite = CreateBeveledPillSprite(new Color(0.08f, 0.22f, 0.42f, 0.98f), new Color(0.98f, 0.82f, 0.28f, 1f));
+                if (_resultCrestImg != null)
+                {
+                    _resultCrestImg.sprite = Catalog.Get("ui_trophy");
+                    _resultCrestImg.color = Color.white;
+                }
+                _resultSubBanner.text = $"CHƯƠNG 1 • HOÀN THÀNH {GM.TotalWaves}/{GM.TotalWaves} ĐỢT";
+                _resultSubBanner.color = new Color(1f, 0.94f, 0.56f);
                 _resultStarsRow.SetActive(true);
-                if (_resultRewardsIconsRow != null) _resultRewardsIconsRow.SetActive(true);
-                if (_defeatUpgradeBtnGo != null) _defeatUpgradeBtnGo.SetActive(false);
+                if (_resultDefeatBanner != null) _resultDefeatBanner.SetActive(false);
                 for (int i = 0; i < 3; i++)
                     _resultStars[i].sprite = Catalog.Get(i < GM.LastStars ? "ui_star_on" : "ui_star_off");
-                _resultDetails.text =
-                    $"Hoàn thành {GM.TotalWaves}/{GM.TotalWaves} đợt\n" +
-                    $"Chuỗi cao nhất: x{GM.Chain.BestChain}\n" +
-                    $"Great: {GM.Chain.GreatCount}  |  Good: {GM.Chain.GoodCount}  |  Miss: {GM.Chain.MissCount}";
-                _resultRewards.text = $"+{GM.LastEarnedBlue} Tiền xanh   •   +{GM.LastEarnedDiamond} Kim cương";
+                _resultWaveVal.text = $"{GM.TotalWaves}/{GM.TotalWaves}";
+                _resultBestChainVal.text = $"x{GM.Chain.BestChain}";
+                _resultGreatVal.text = GM.Chain.GreatCount.ToString();
+                _resultGoodVal.text = GM.Chain.GoodCount.ToString();
+                _resultMissVal.text = GM.Chain.MissCount.ToString();
+                _resultRewardsBox.SetActive(true);
+                _resultBlueVal.text = $"+{GM.LastEarnedBlue}\nTiền xanh";
+                _resultDiaVal.text = $"+{GM.LastEarnedDiamond}\nKim cương";
+                _resultDefeatTipBox.SetActive(false);
+                _defeatUpgradeBtnGo.SetActive(false);
             }
             else if (GM.CurrentState == GameScreenState.Defeat)
             {
                 _resultTitle.text = "THẤT BẠI";
-                _resultTitle.color = new Color(1f, 0.36f, 0.30f);
+                _resultTitle.color = new Color(1f, 0.40f, 0.34f);
+                if (_resultHeaderBand != null)
+                    _resultHeaderBand.sprite = CreateBeveledPillSprite(new Color(0.32f, 0.08f, 0.10f, 0.98f), new Color(0.94f, 0.42f, 0.30f, 1f));
+                if (_resultCrestImg != null)
+                {
+                    _resultCrestImg.sprite = Catalog.Get("wall_full");
+                    _resultCrestImg.color = new Color(1f, 0.68f, 0.64f, 1f);
+                }
+                _resultSubBanner.text = "Lý do: Thành pháo đài đã vỡ (0 HP)";
+                _resultSubBanner.color = new Color(1f, 0.78f, 0.74f);
                 _resultStarsRow.SetActive(false);
-                if (_resultRewardsIconsRow != null) _resultRewardsIconsRow.SetActive(false);
-                if (_defeatUpgradeBtnGo != null) _defeatUpgradeBtnGo.SetActive(true);
-                _resultDetails.text =
-                    $"Đợt đạt được: {GM.CurrentWaveIndex + 1}/{GM.TotalWaves}\n" +
-                    $"Chuỗi cao nhất: x{GM.Chain.BestChain}\n" +
-                    $"Great: {GM.Chain.GreatCount}  |  Good: {GM.Chain.GoodCount}  |  Miss: {GM.Chain.MissCount}\n" +
-                    $"Lý do: Thành pháo đài đã vỡ (0 HP)";
-                _resultRewards.text = "Nâng cấp Súng/Tháp hoặc canh chuẩn nhịp hơn!";
+                if (_resultDefeatBanner != null) _resultDefeatBanner.SetActive(true);
+                _resultWaveVal.text = $"{GM.CurrentWaveIndex + 1}/{GM.TotalWaves}";
+                _resultBestChainVal.text = $"x{GM.Chain.BestChain}";
+                _resultGreatVal.text = GM.Chain.GreatCount.ToString();
+                _resultGoodVal.text = GM.Chain.GoodCount.ToString();
+                _resultMissVal.text = GM.Chain.MissCount.ToString();
+                _resultRewardsBox.SetActive(false);
+                _resultDefeatTipBox.SetActive(true);
+                _defeatUpgradeBtnGo.SetActive(true);
             }
         }
 
@@ -811,26 +835,20 @@ namespace Game2.Gameplay
             CreateSpriteImage(leftBox, "GoldIcon", Catalog.Get("ui_icon_gold"), new Vector2(0.06f, 0.05f), new Vector2(0.19f, 0.30f), true);
             _battleGoldText = CreateText(leftBox, "GoldTxt", "Vàng: 150", 25, new Color(1f, 0.90f, 0.35f), TextAlignmentOptions.Left, new Vector2(0.20f, 0.05f), new Vector2(0.64f, 0.30f), outline: true);
 
-            // Bottom-right: LARGE Rhythm button + Radial Overheat overlay + Overheat bar + single Ultimate button
-            _rhythmBtn = CreateSpriteButton(p, "RhythmBtn", Catalog.Get("ui_btn_rhythm"), new Vector2(0.75f, 0.035f), new Vector2(0.97f, 0.165f), () => GM.OnRhythmTap());
-            _rhythmBtnRing = CreateSpriteImage(_rhythmBtn.GetComponent<RectTransform>(), "BeatRing", Catalog.Get("fx_rhythm_ring"), Vector2.zero, Vector2.one, true);
-            _rhythmBtnRing.raycastTarget = false;
+            // Bottom-right: Compact secondary NHỊP tactical tap pad (13.5% width, NO concentric cyan ring!) + Ultimate button
+            var rBtnGo = CreateStyledPanel(p, "RhythmBtn", new Vector2(0.825f, 0.042f), new Vector2(0.960f, 0.128f), new Color(0.08f, 0.18f, 0.34f, 0.96f), new Color(0.96f, 0.80f, 0.30f, 1f));
+            _rhythmBtnBg = rBtnGo.GetComponent<Image>();
+            _rhythmBtn = rBtnGo.gameObject.AddComponent<Button>();
+            _rhythmBtn.targetGraphic = _rhythmBtnBg;
+            _rhythmBtn.transition = Selectable.Transition.None;
+            _rhythmBtn.onClick.AddListener(() => GM.OnRhythmTap());
 
-            // Radial overheat cooldown fill overlay
-            var ohRadGo = new GameObject("OverheatRadial", typeof(RectTransform), typeof(Image));
-            ohRadGo.transform.SetParent(_rhythmBtn.GetComponent<RectTransform>(), false);
-            _rhythmOverheatRadial = ohRadGo.GetComponent<Image>();
-            _rhythmOverheatRadial.sprite = CreateMedallionSprite(new Color(1f, 0.20f, 0.10f, 0.72f), new Color(1f, 0.78f, 0.20f, 0.98f));
-            _rhythmOverheatRadial.type = Image.Type.Filled;
-            _rhythmOverheatRadial.fillMethod = Image.FillMethod.Radial360;
-            _rhythmOverheatRadial.fillClockwise = true;
-            _rhythmOverheatRadial.fillOrigin = 2; // Top
-            _rhythmOverheatRadial.raycastTarget = false;
-            StretchFull(_rhythmOverheatRadial.rectTransform, 6);
-            ohRadGo.SetActive(false);
+            _rhythmBtnIcon = CreateSpriteImage(rBtnGo, "PulseIcon", CreateRhythmPulseIconSprite(), new Vector2(0.18f, 0.36f), new Vector2(0.82f, 0.90f), true);
+            _rhythmBtnIcon.raycastTarget = false;
+            _rhythmLblText = CreateText(rBtnGo, "Lbl", "NHỊP", 20, Color.white, TextAlignmentOptions.Center, new Vector2(0.04f, 0.06f), new Vector2(0.96f, 0.38f), outline: true);
 
-            // Horizontal overheat bar directly above Rhythm button
-            var ohBarBg = CreateBox(_rhythmBtn.GetComponent<RectTransform>(), "OverheatBar", new Vector2(-0.08f, 1.02f), new Vector2(1.04f, 1.16f), new Color(0.18f, 0.03f, 0.03f, 0.95f));
+            // Compact overheat recovery bar directly above NHỊP button
+            var ohBarBg = CreateBox(rBtnGo, "OverheatBar", new Vector2(0.0f, 1.04f), new Vector2(1.0f, 1.20f), new Color(0.18f, 0.03f, 0.03f, 0.95f));
             var ohFillGo = new GameObject("Fill", typeof(RectTransform), typeof(Image));
             ohFillGo.transform.SetParent(ohBarBg, false);
             _rhythmOverheatBarFill = ohFillGo.GetComponent<Image>();
@@ -842,14 +860,9 @@ namespace Game2.Gameplay
             _rhythmOverheatBarRoot = ohBarBg.gameObject;
             _rhythmOverheatBarRoot.SetActive(false);
 
-            // Pill label below Rhythm button switches to "QUÁ NHIỆT Xs"
-            var rLblBg = CreateStyledPanel(_rhythmBtn.GetComponent<RectTransform>(), "LblBg", new Vector2(-0.08f, -0.25f), new Vector2(1.04f, 0.07f), new Color(0.05f, 0.12f, 0.24f, 0.94f), new Color(0.92f, 0.76f, 0.28f, 0.92f));
-            _rhythmLblBg = rLblBg.GetComponent<Image>();
-            _rhythmLblText = CreateText(rLblBg, "Lbl", "NHỊP", 21, Color.white, TextAlignmentOptions.Center, Vector2.zero, Vector2.one, outline: true);
-
-            _ultBtn = CreateSpriteButton(p, "UltimateBtn", Catalog.Get("ui_btn_ultimate"), new Vector2(0.585f, 0.085f), new Vector2(0.735f, 0.175f), () => GM.TryCastUltimate());
+            _ultBtn = CreateSpriteButton(p, "UltimateBtn", Catalog.Get("ui_btn_ultimate"), new Vector2(0.655f, 0.046f), new Vector2(0.800f, 0.138f), () => GM.TryCastUltimate());
             _ultBtn.transition = Selectable.Transition.None;
-            var ultLblPill = CreatePillLabel(_ultBtn.GetComponent<RectTransform>(), "UltLbl", "Thiếu 50", 20, new Color(1f, 0.94f, 0.45f), new Vector2(-0.18f, -0.28f), new Vector2(1.18f, 0.08f));
+            var ultLblPill = CreatePillLabel(_ultBtn.GetComponent<RectTransform>(), "UltLbl", "Thiếu 50", 19, new Color(1f, 0.94f, 0.45f), new Vector2(-0.14f, -0.26f), new Vector2(1.14f, 0.06f));
             _ultCostText = ultLblPill;
         }
 
@@ -977,33 +990,121 @@ namespace Game2.Gameplay
             var p = CreateBox(_safeRoot, "ResultScreen", Vector2.zero, Vector2.one, new Color(0.01f, 0.04f, 0.10f, 0.90f));
             _resultPanel = p.gameObject;
 
-            var card = CreateStyledPanel(p, "Card", new Vector2(0.08f, 0.19f), new Vector2(0.92f, 0.81f), new Color(0.07f, 0.16f, 0.30f, 0.98f), new Color(0.95f, 0.78f, 0.28f, 1f));
-            var titlePill = CreateStyledPanel(card, "TitlePill", new Vector2(0.10f, 0.835f), new Vector2(0.90f, 0.955f), new Color(0.04f, 0.10f, 0.20f, 0.94f), new Color(0.95f, 0.78f, 0.28f, 0.95f));
-            _resultTitle = CreateText(titlePill, "Title", "CHIẾN THẮNG!", 46, Color.yellow, TextAlignmentOptions.Center, Vector2.zero, Vector2.one, outline: true);
+            var card = CreateStyledPanel(p, "Card", new Vector2(0.06f, 0.175f), new Vector2(0.94f, 0.825f), new Color(0.06f, 0.14f, 0.28f, 0.98f), new Color(0.96f, 0.80f, 0.28f, 1f));
+            _resultCardBg = card.GetComponent<Image>();
 
+            // Ornamental inner bevel frame
+            CreateStyledPanel(card, "InnerFrame", new Vector2(0.025f, 0.02f), new Vector2(0.975f, 0.98f), new Color(0.04f, 0.10f, 0.22f, 0.55f), new Color(0.45f, 0.66f, 0.92f, 0.38f));
+
+            // Header accent band + overlapping top crest emblem
+            var header = CreateStyledPanel(card, "HeaderBand", new Vector2(0.08f, 0.815f), new Vector2(0.92f, 0.945f), new Color(0.08f, 0.22f, 0.42f, 0.98f), new Color(0.98f, 0.82f, 0.28f, 1f));
+            _resultHeaderBand = header.GetComponent<Image>();
+            _resultTitle = CreateText(header, "Title", "CHIẾN THẮNG!", 46, new Color(1f, 0.90f, 0.30f), TextAlignmentOptions.Center, Vector2.zero, Vector2.one, outline: true);
+
+            _resultCrestImg = CreateSpriteImage(card, "CrestEmblem", Catalog.Get("ui_trophy"), new Vector2(0.41f, 0.915f), new Vector2(0.59f, 1.075f), true);
+            _resultCrestImg.raycastTarget = false;
+
+            // Victory stars showcase row
             var starsRow = CreateTransparentRoot(card, "StarsRow");
-            SetAnchors(starsRow, new Vector2(0.18f, 0.665f), new Vector2(0.82f, 0.81f));
+            SetAnchors(starsRow, new Vector2(0.18f, 0.675f), new Vector2(0.82f, 0.805f));
             _resultStarsRow = starsRow.gameObject;
             for (int i = 0; i < 3; i++)
-                _resultStars[i] = CreateSpriteImage(starsRow, $"Star_{i}", Catalog.Get("ui_star_on"), new Vector2(i * 0.34f, 0.04f), new Vector2(i * 0.34f + 0.32f, 0.96f), true);
+                _resultStars[i] = CreateSpriteImage(starsRow, $"Star_{i}", Catalog.Get("ui_star_on"), new Vector2(i * 0.34f, 0.02f), new Vector2(i * 0.34f + 0.32f, 0.98f), true);
 
-            _resultDetails = CreateText(card, "Details", "", 27, Color.white, TextAlignmentOptions.Center, new Vector2(0.06f, 0.415f), new Vector2(0.94f, 0.65f), outline: true);
+            // Defeat showcase banner filling the same header-below slot so Defeat has zero dead space
+            var defBanner = CreateStyledPanel(card, "DefeatShowcase", new Vector2(0.12f, 0.680f), new Vector2(0.88f, 0.798f), new Color(0.24f, 0.06f, 0.08f, 0.96f), new Color(0.94f, 0.34f, 0.26f, 0.95f));
+            _resultDefeatBanner = defBanner.gameObject;
+            CreateSpriteImage(defBanner, "AlertIcon", Catalog.Get("fx_explosion"), new Vector2(0.04f, 0.12f), new Vector2(0.20f, 0.88f), true);
+            CreateText(defBanner, "AlertTitle", "THÀNH PHÁO ĐÀI\nĐÃ SỤP ĐỔ!", 25, new Color(1f, 0.84f, 0.42f), TextAlignmentOptions.Center, new Vector2(0.20f, 0.08f), new Vector2(0.80f, 0.92f), outline: true);
+            CreateSpriteImage(defBanner, "AlertIconR", Catalog.Get("fx_explosion"), new Vector2(0.80f, 0.12f), new Vector2(0.96f, 0.88f), true);
+            _resultDefeatBanner.SetActive(false);
 
-            var rwIcons = CreateTransparentRoot(card, "RewardIcons");
-            SetAnchors(rwIcons, new Vector2(0.24f, 0.30f), new Vector2(0.76f, 0.405f));
-            _resultRewardsIconsRow = rwIcons.gameObject;
-            CreateSpriteImage(rwIcons, "BlueIcon", Catalog.Get("ui_icon_blue"), new Vector2(0.02f, 0.05f), new Vector2(0.28f, 0.95f), true);
-            CreateSpriteImage(rwIcons, "DiaIcon", Catalog.Get("ui_icon_diamond"), new Vector2(0.37f, 0.05f), new Vector2(0.63f, 0.95f), true);
-            CreateSpriteImage(rwIcons, "ChestIcon", Catalog.Get("ui_chest"), new Vector2(0.72f, 0.05f), new Vector2(0.98f, 0.95f), true);
+            // Subtitle / defeat reason banner
+            var subPill = CreateStyledPanel(card, "SubBanner", new Vector2(0.07f, 0.605f), new Vector2(0.93f, 0.668f), new Color(0.05f, 0.12f, 0.24f, 0.94f), new Color(0.92f, 0.76f, 0.30f, 0.75f));
+            _resultSubBanner = CreateText(subPill, "Txt", "CHƯƠNG 1 • HOÀN THÀNH 6/6 ĐỢT", 23, new Color(1f, 0.94f, 0.56f), TextAlignmentOptions.Center, new Vector2(0.03f, 0.05f), new Vector2(0.97f, 0.95f), outline: true);
 
-            _resultRewards = CreateText(card, "Rewards", "", 26, new Color(1f, 0.92f, 0.35f), TextAlignmentOptions.Center, new Vector2(0.06f, 0.22f), new Vector2(0.94f, 0.30f), outline: true);
+            // Gold decorative divider
+            CreateBox(card, "Divider", new Vector2(0.10f, 0.585f), new Vector2(0.90f, 0.591f), new Color(0.96f, 0.80f, 0.28f, 0.75f));
 
-            var defUpg = CreateGlossyButton(card, "DefeatUpgrade", new Color(0.94f, 0.56f, 0.12f), new Vector2(0.16f, 0.145f), new Vector2(0.84f, 0.225f), () => GM.SetScreen(GameScreenState.Character), out _, "Nâng cấp Súng & Tháp", 27);
+            // Structured stat grid: 2 top chips (Wave + BestChain)
+            CreateStatChip(card, "WaveChip", "ĐỢT ĐẠT ĐƯỢC", "6/6", new Vector2(0.06f, 0.468f), new Vector2(0.485f, 0.568f), new Color(0.95f, 0.80f, 0.30f), out _resultWaveVal);
+            CreateStatChip(card, "ChainChip", "CHUỖI CAO NHẤT", "x54", new Vector2(0.515f, 0.468f), new Vector2(0.94f, 0.568f), new Color(1f, 0.68f, 0.20f), out _resultBestChainVal);
+
+            // 3 color-coded rhythm chips (GREAT / GOOD / MISS)
+            CreateStatChip(card, "GreatChip", "GREAT", "0", new Vector2(0.06f, 0.352f), new Vector2(0.34f, 0.452f), new Color(1f, 0.88f, 0.26f), out _resultGreatVal);
+            CreateStatChip(card, "GoodChip", "GOOD", "0", new Vector2(0.36f, 0.352f), new Vector2(0.64f, 0.452f), new Color(0.30f, 0.96f, 0.68f), out _resultGoodVal);
+            CreateStatChip(card, "MissChip", "MISS", "0", new Vector2(0.66f, 0.352f), new Vector2(0.94f, 0.452f), new Color(1f, 0.40f, 0.34f), out _resultMissVal);
+
+            // Victory Rewards sub-panel
+            var rwBox = CreateStyledPanel(card, "RewardsBox", new Vector2(0.06f, 0.165f), new Vector2(0.94f, 0.328f), new Color(0.05f, 0.13f, 0.26f, 0.96f), new Color(0.96f, 0.80f, 0.28f, 0.92f));
+            _resultRewardsBox = rwBox.gameObject;
+            CreatePillLabel(rwBox, "RwTitle", "PHẦN THƯỞNG", 21, new Color(1f, 0.92f, 0.40f), new Vector2(0.28f, 0.80f), new Vector2(0.72f, 1.06f));
+
+            var tileBlue = CreateStyledPanel(rwBox, "TileBlue", new Vector2(0.06f, 0.10f), new Vector2(0.47f, 0.74f), new Color(0.08f, 0.20f, 0.36f, 0.96f), new Color(0.32f, 0.80f, 1f, 0.88f));
+            CreateSpriteImage(tileBlue, "BlueIcon", Catalog.Get("ui_icon_blue"), new Vector2(0.06f, 0.12f), new Vector2(0.42f, 0.88f), true);
+            _resultBlueVal = CreateText(tileBlue, "Val", "+300\nTiền xanh", 24, new Color(0.70f, 0.96f, 1f), TextAlignmentOptions.Center, new Vector2(0.42f, 0.08f), new Vector2(0.96f, 0.92f), outline: true);
+
+            var tileDia = CreateStyledPanel(rwBox, "TileDia", new Vector2(0.53f, 0.10f), new Vector2(0.94f, 0.74f), new Color(0.10f, 0.18f, 0.36f, 0.96f), new Color(0.68f, 0.62f, 1f, 0.88f));
+            CreateSpriteImage(tileDia, "DiaIcon", Catalog.Get("ui_icon_diamond"), new Vector2(0.06f, 0.12f), new Vector2(0.42f, 0.88f), true);
+            _resultDiaVal = CreateText(tileDia, "Val", "+30\nKim cương", 24, new Color(0.90f, 0.84f, 1f), TextAlignmentOptions.Center, new Vector2(0.42f, 0.08f), new Vector2(0.96f, 0.92f), outline: true);
+
+            // Defeat tip strip + upgrade CTA
+            var tipBox = CreateStyledPanel(card, "DefeatTipBox", new Vector2(0.06f, 0.255f), new Vector2(0.94f, 0.328f), new Color(0.16f, 0.10f, 0.16f, 0.94f), new Color(0.94f, 0.62f, 0.24f, 0.86f));
+            _resultDefeatTipBox = tipBox.gameObject;
+            CreateText(tipBox, "TipTxt", "Mẹo: Nâng cấp Súng/Tháp hoặc canh chuẩn nhịp Great!", 21, new Color(1f, 0.90f, 0.60f), TextAlignmentOptions.Center, new Vector2(0.04f, 0.06f), new Vector2(0.96f, 0.94f), outline: true);
+            _resultDefeatTipBox.SetActive(false);
+
+            var defUpg = CreateGlossyButton(card, "DefeatUpgrade", new Color(0.94f, 0.56f, 0.12f), new Vector2(0.12f, 0.155f), new Vector2(0.88f, 0.238f), () => GM.SetScreen(GameScreenState.Character), out _, "Nâng cấp Súng & Tháp", 27);
             _defeatUpgradeBtnGo = defUpg.gameObject;
             _defeatUpgradeBtnGo.SetActive(false);
 
-            CreateGlossyButton(card, "Retry", new Color(0.18f, 0.74f, 0.30f), new Vector2(0.07f, 0.04f), new Vector2(0.48f, 0.130f), () => GM.StartNewBattle(), out _, "Chơi lại", 29);
-            CreateGlossyButton(card, "Lobby", new Color(0.20f, 0.52f, 0.90f), new Vector2(0.52f, 0.04f), new Vector2(0.93f, 0.130f), () => GM.ShowLobbyDemoStand(), out _, "Về sảnh", 29);
+            // Balanced bottom action buttons
+            CreateGlossyButton(card, "Retry", new Color(0.18f, 0.74f, 0.30f), new Vector2(0.06f, 0.042f), new Vector2(0.48f, 0.132f), () => GM.StartNewBattle(), out _, "Chơi lại", 30);
+            CreateGlossyButton(card, "Lobby", new Color(0.20f, 0.52f, 0.90f), new Vector2(0.52f, 0.042f), new Vector2(0.94f, 0.132f), () => GM.ShowLobbyDemoStand(), out _, "Về sảnh", 30);
+        }
+
+        private static void CreateStatChip(Transform parent, string name, string label, string val, Vector2 min, Vector2 max, Color accent, out TMP_Text valText)
+        {
+            var chip = CreateStyledPanel(parent, name, min, max, new Color(0.06f, 0.14f, 0.28f, 0.96f), new Color(accent.r, accent.g, accent.b, 0.85f));
+            CreateText(chip, "Lbl", label, 18, new Color(0.82f, 0.88f, 0.98f), TextAlignmentOptions.Center, new Vector2(0.04f, 0.56f), new Vector2(0.96f, 0.94f), outline: true);
+            valText = CreateText(chip, "Val", val, 32, accent, TextAlignmentOptions.Center, new Vector2(0.04f, 0.06f), new Vector2(0.96f, 0.58f), outline: true);
+        }
+
+        private static Sprite CreateRhythmPulseIconSprite()
+        {
+            const int s = 64;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
+            for (int y = 0; y < s; y++)
+                for (int x = 0; x < s; x++)
+                    tex.SetPixel(x, y, Color.clear);
+
+            // Equalizer / beat waveform bars (clearly distinct from concentric target rhythm ring!)
+            (int cx, int halfW, int h)[] bars =
+            {
+                (12, 4, 14),
+                (23, 4, 28),
+                (34, 4, 46),
+                (45, 4, 24),
+                (55, 4, 12)
+            };
+            int midY = s / 2;
+            foreach (var b in bars)
+            {
+                int y0 = midY - b.h / 2;
+                int y1 = midY + b.h / 2;
+                for (int x = b.cx - b.halfW; x <= b.cx + b.halfW; x++)
+                {
+                    if (x < 0 || x >= s) continue;
+                    for (int y = y0; y <= y1; y++)
+                    {
+                        if (y < 0 || y >= s) continue;
+                        bool edge = x == b.cx - b.halfW || x == b.cx + b.halfW || y == y0 || y == y1;
+                        tex.SetPixel(x, y, edge ? new Color(0.18f, 0.12f, 0.04f, 0.90f) : Color.white);
+                    }
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 64f);
         }
 
         // ===== UI FACTORY HELPERS =====

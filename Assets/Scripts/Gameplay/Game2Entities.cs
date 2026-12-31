@@ -8,19 +8,26 @@ namespace Game2.Gameplay
     {
         public GameObject Go;
         public SpriteRenderer Body;
+        public SpriteRenderer OutlineBackdrop;
         public SpriteRenderer Shadow;
         public SpriteRenderer ClimbHalo;
+        public SpriteRenderer CoreGlow;
+        public SpriteRenderer CorePinpoint;
         public SpriteRenderer ShieldOverlay;
         public SpriteRenderer WeakpointOverlay;
         public SpriteRenderer TelegraphHalo;
         public SpriteRenderer ClimbWarningBg;
         public TMPro.TextMeshPro ClimbWarning;
+        public GameObject BossSlamZoneRoot;
+        public SpriteRenderer BossSlamZoneFill;
+        public SpriteRenderer BossSlamZoneRing;
         public GameObject BossTelegraphRoot;
         public SpriteRenderer BossTelegraphBarBg;
         public SpriteRenderer BossTelegraphBarFill;
         public TMPro.TextMeshPro BossTelegraphLabel;
         public GameObject BossStunRoot;
         public SpriteRenderer BossStunRing;
+        public SpriteRenderer[] BossStunStars;
         public TMPro.TextMeshPro BossStunLabel;
         public Transform HpBarRoot;
         public SpriteRenderer HpBarFill;
