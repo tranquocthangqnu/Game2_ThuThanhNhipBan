@@ -21,7 +21,20 @@ SpriteAtlas:
       readable: 0
       crunchedCompression: 0
       sRGB: 1
-    platformSettings: []
+    platformSettings:
+    - serializedVersion: 4
+      m_BuildTarget: Android
+      m_MaxTextureSize: 2048
+      m_ResizeAlgorithm: 0
+      m_TextureFormat: 50
+      m_TextureCompression: 1
+      m_CompressionQuality: 50
+      m_CrunchedCompression: 0
+      m_AllowsAlphaSplitting: 0
+      m_Overridden: 1
+      m_IgnorePlatformSupport: 0
+      m_AndroidETC2FallbackOverride: 0
+      m_ForceMaximumCompressionQuality_BC6H_BC7: 0
     packingSettings:
       serializedVersion: 2
       padding: 4
@@ -69,11 +82,13 @@ SpriteAtlas:
     - be106678b654f444c9cc32ff35072b48: 21300000
     - 86b31c98de903be4eb27d42d22e9bbe4: 21300000
     - 39adafa8751748d4091140a8f6ef9286: 21300000
+    - e9983ac810d5e444896e2b6ada142748: 21300000
     - 888206299e5cd944db001497ec507cf9: 21300000
     - 1d781f5aba2f2bc46a670e92174f76dd: 21300000
     - 9234328a7da5c6c4c9a95479223da644: 21300000
     - 903d828a894967c41b0202f168450814: 21300000
     - 1d17552bc567b7c45881e7ee4fbe25cf: 21300000
+    - dc6193bb9bb42a6428f69f9b89520b6b: 21300000
     - 5aa3fefb0197a1748b761a21f53937e4: 21300000
     - 7bd52c1cdfef7bf4dad7a1db7dfc693b: 21300000
     - 332c4f5cd5abd9c4681725b8d7fbd10a: 21300000

@@ -8,26 +8,28 @@ namespace Game2.Core
         public readonly bool Enabled;
         public readonly string Profile;
         public readonly int Seed;
+        public readonly TimingPreset TimingPreset;
 
-        public AutoplayLaunchConfig(bool enabled, string profile, int seed)
+        public AutoplayLaunchConfig(bool enabled, string profile, int seed, TimingPreset timingPreset = TimingPreset.Default_90_210)
         {
             Enabled = enabled;
             Profile = string.IsNullOrWhiteSpace(profile) ? "realistic" : profile.Trim().ToLowerInvariant();
             Seed = seed;
+            TimingPreset = timingPreset;
         }
 
         public static AutoplayLaunchConfig Disabled => new AutoplayLaunchConfig(false, "realistic", AutoplayPolicy.DefaultSeed);
 
-        public static AutoplayLaunchConfig ParseFromFlags(bool enabledFlag, string profileFlag, int seedFlag)
+        public static AutoplayLaunchConfig ParseFromFlags(bool enabledFlag, string profileFlag, int seedFlag, TimingPreset timingPreset = TimingPreset.Default_90_210)
         {
             if (!enabledFlag) return Disabled;
             int seed = seedFlag != 0 ? seedFlag : AutoplayPolicy.DefaultSeed;
-            return new AutoplayLaunchConfig(true, profileFlag, seed);
+            return new AutoplayLaunchConfig(true, profileFlag, seed, timingPreset);
         }
     }
 
     /// <summary>
-    /// Deterministic, rule-compliant autoplay decision policy for automated device testing.
+    /// Deterministic, rule-compliant autoplay decision policy supporting casual / realistic / perfect profiles.
     /// Does not modify combat stats, economy, or enemy HP.
     /// </summary>
     public class AutoplayPolicy
@@ -38,6 +40,7 @@ namespace Game2.Core
         public readonly int Seed;
         private readonly Random _rng;
         private readonly Random _offsetRng;
+        private readonly Random _mechRng;
 
         public AutoplayPolicy(int seed = DefaultSeed, string profile = "realistic")
         {
@@ -45,31 +48,97 @@ namespace Game2.Core
             Profile = string.IsNullOrWhiteSpace(profile) ? "realistic" : profile.Trim().ToLowerInvariant();
             _rng = new Random(seed);
             _offsetRng = new Random(seed ^ 0x5A5A5A);
+            _mechRng = new Random(seed ^ 0x2C2C2C);
         }
 
         public RhythmGrade SampleNextGrade(bool highPriorityTarget)
         {
             double roll = _rng.NextDouble();
+
+            if (Profile == "casual")
+            {
+                if (highPriorityTarget)
+                {
+                    if (roll < 0.72) return RhythmGrade.Great;
+                    if (roll < 0.94) return RhythmGrade.Good;
+                    return RhythmGrade.Miss;
+                }
+                if (roll < 0.64) return RhythmGrade.Great;
+                if (roll < 0.90) return RhythmGrade.Good;
+                return RhythmGrade.Miss;
+            }
+
+            if (Profile == "perfect")
+            {
+                if (highPriorityTarget)
+                {
+                    if (roll < 0.99) return RhythmGrade.Great;
+                    return RhythmGrade.Good;
+                }
+                if (roll < 0.96) return RhythmGrade.Great;
+                if (roll < 0.995) return RhythmGrade.Good;
+                return RhythmGrade.Miss;
+            }
+
+            // Default realistic profile: centered at 84% Great, 13% Good, 3% Miss (matches legacy test!)
             if (highPriorityTarget)
             {
-                // On shield/boss weakpoint targets, bot focuses harder to break shields/stun boss.
                 if (roll < 0.92) return RhythmGrade.Great;
                 if (roll < 0.99) return RhythmGrade.Good;
                 return RhythmGrade.Miss;
             }
 
-            // Default realistic profile: centered at 84% Great, 13% Good, 3% Miss (target 80-88 / 10-17 / 2-4)
             if (roll < 0.84) return RhythmGrade.Great;
             if (roll < 0.97) return RhythmGrade.Good;
             return RhythmGrade.Miss;
         }
 
-        /// <summary>
-        /// Offset in seconds after beat center, chosen comfortably inside each timing window
-        /// so minor Android frame jitter does not flip the intended grade.
-        /// </summary>
+        public bool ShouldResistForbidden()
+        {
+            double r = _mechRng.NextDouble();
+            return Profile switch
+            {
+                "casual" => r < 0.78,
+                "perfect" => r < 0.99,
+                _ => r < 0.92
+            };
+        }
+
+        public bool ShouldSucceedHoldRelease()
+        {
+            double r = _mechRng.NextDouble();
+            return Profile switch
+            {
+                "casual" => r < 0.68,
+                "perfect" => r < 0.98,
+                _ => r < 0.88
+            };
+        }
+
+        public bool ShouldUseTrueUltimate(bool energyReady, bool canSacrificeChain, bool bossActive, int engageCount)
+        {
+            if (!energyReady || !canSacrificeChain) return false;
+            if (Profile == "casual") return false;
+            return bossActive || engageCount >= 8;
+        }
+
         public double GetTapOffsetSeconds(RhythmGrade desiredGrade)
         {
+            return GetTapOffsetSeconds(desiredGrade, TimingPreset.Default_90_210);
+        }
+
+        public double GetTapOffsetSeconds(RhythmGrade desiredGrade, TimingPreset preset)
+        {
+            if (preset == TimingPreset.Tight_75_180)
+            {
+                return desiredGrade switch
+                {
+                    RhythmGrade.Great => 0.012 + _offsetRng.NextDouble() * 0.025,  // 12–37 ms (<= 75 ms)
+                    RhythmGrade.Good => 0.105 + _offsetRng.NextDouble() * 0.030,   // 105–135 ms (76–180 ms)
+                    _ => 0.220 + _offsetRng.NextDouble() * 0.025                   // 220–245 ms (> 180 ms)
+                };
+            }
+
             return desiredGrade switch
             {
                 RhythmGrade.Great => 0.015 + _offsetRng.NextDouble() * 0.025,  // 15–40 ms (<= 90 ms)
@@ -99,6 +168,19 @@ namespace Game2.Core
             return bestIdx;
         }
 
+        public static bool ShouldReroll(IList<BetweenWaveOffer> offers, int currentGold, int rerollsUsed, int waveIndex)
+        {
+            if (rerollsUsed >= 2 || waveIndex < 2) return false;
+            int cost = UpgradeOfferRules.GetRerollCost(rerollsUsed);
+            if (currentGold < cost + 220) return false;
+            for (int i = 0; i < offers.Count; i++)
+            {
+                if (offers[i].RemainingPurchases > 0 && offers[i].Cost <= currentGold && offers[i].Kind == BetweenWaveOfferKind.TowerBuildOrUpgrade)
+                    return false;
+            }
+            return true;
+        }
+
         private static int ScoreOffer(BetweenWaveOffer o, float wallHpRatio)
         {
             switch (o.Kind)
@@ -109,12 +191,14 @@ namespace Game2.Core
                     return o.CurrentLevelOrBought == 0 ? 95 : 85;
                 case BetweenWaveOfferKind.HeroCard:
                     if (o.CardDef == null) return 60;
+                    if (o.CardDef.isPact) return wallHpRatio > 0.70f ? 74 : 25;
+                    if (o.CardDef.isRuleBreaker) return 78;
                     return o.CardDef.id switch
                     {
                         UpgradeCardId.HeroDamage => 80,
                         UpgradeCardId.UltimateDiscount => 70,
                         UpgradeCardId.DurableChain => 65,
-                        _ => 60
+                        _ => 68
                     };
                 case BetweenWaveOfferKind.TowerCard:
                     return 75;

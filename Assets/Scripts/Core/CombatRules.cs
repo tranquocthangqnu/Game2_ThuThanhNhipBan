@@ -77,6 +77,89 @@ namespace Game2.Core
             return res;
         }
 
+        public static HitResolution ResolveHeroHitEx(
+            EnemyStatDef enemy,
+            ref float currentHp,
+            ref bool hasShield,
+            ref int weakpointGreatHits,
+            float heroBaseDamage,
+            RhythmGrade grade,
+            bool weakpointActive,
+            bool isFrozen,
+            bool hasArmorShred,
+            bool hasRhythmArmorAffix,
+            float heatDamageMult,
+            float feverDamageMult,
+            out bool triggeredIceShatter)
+        {
+            triggeredIceShatter = false;
+            var res = ResolveHeroHit(enemy, ref currentHp, ref hasShield, ref weakpointGreatHits, heroBaseDamage, grade, weakpointActive);
+            if (res.WasBlockedByShield) return res;
+
+            // Undo base damage before applying extended modifiers cleanly
+            currentHp += res.FinalDamage;
+            float dmg = res.FinalDamage * heatDamageMult * feverDamageMult;
+
+            if (enemy.rhythmArmorOnlyGreat || hasRhythmArmorAffix)
+            {
+                dmg *= (grade == RhythmGrade.Great ? 1.25f : 0.25f);
+            }
+            if (hasArmorShred)
+            {
+                dmg *= 1.30f;
+            }
+            if (isFrozen && grade == RhythmGrade.Great)
+            {
+                dmg *= 1.35f;
+                triggeredIceShatter = true;
+            }
+
+            res.FinalDamage = dmg;
+            currentHp -= dmg;
+            if (currentHp <= 0f && enemy.explodesOnGreatKill && grade == RhythmGrade.Great)
+                res.TriggeredChainExplosion = true;
+            return res;
+        }
+
+        /// <summary>
+        /// Smart auto-aim priority scoring per timing grade:
+        /// Great -> Boss weakpoint/parry > Webber > highest wall climber > Jammer/Bomb/Drummer > Elite/Chieftain > Shield/Explosive.
+        /// Good -> Nearest danger to wall.
+        /// Miss -> Nearest valid target inside engage zone (never random empty space).
+        /// </summary>
+        public static float ScoreTargetForGrade(
+            RhythmGrade grade,
+            EnemyKind kind,
+            float yPos,
+            bool hasShield,
+            bool isEliteOrChieftain,
+            bool bossWeakpointOrParry,
+            bool websTower)
+        {
+            if (grade == RhythmGrade.Miss)
+            {
+                return yPos * 10f;
+            }
+            if (grade == RhythmGrade.Good)
+            {
+                float s = yPos * 12f;
+                if (kind == EnemyKind.Boss) s += 8f;
+                return s;
+            }
+
+            // Great: smart high-value target lock
+            float score = yPos * 10f;
+            if (kind == EnemyKind.Boss && bossWeakpointOrParry) score += 85f;
+            else if (websTower || kind == EnemyKind.Webber) score += 65f;
+            else if (yPos >= 1.5f) score += 50f;
+            else if (kind == EnemyKind.Jammer || kind == EnemyKind.CountdownBomb || kind == EnemyKind.Drummer) score += 42f;
+            else if (isEliteOrChieftain) score += 34f;
+            else if (hasShield) score += 26f;
+            else if (kind == EnemyKind.Explosive) score += 18f;
+            else if (kind == EnemyKind.Boss) score += 30f;
+            return score;
+        }
+
         public static HitResolution ResolveTowerHit(
             EnemyStatDef enemy,
             ref float currentHp,

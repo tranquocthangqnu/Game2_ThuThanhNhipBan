@@ -83,8 +83,12 @@ MonoBehaviour:
     sprite: {fileID: 21300000, guid: 888206299e5cd944db001497ec507cf9, type: 3}
   - key: tower_cannon
     sprite: {fileID: 21300000, guid: 0ae10f14e69511c43970877a730697bc, type: 3}
+  - key: tower_ice
+    sprite: {fileID: 21300000, guid: e9983ac810d5e444896e2b6ada142748, type: 3}
   - key: tower_ice_locked
     sprite: {fileID: 21300000, guid: 1d781f5aba2f2bc46a670e92174f76dd, type: 3}
+  - key: tower_lightning
+    sprite: {fileID: 21300000, guid: dc6193bb9bb42a6428f69f9b89520b6b, type: 3}
   - key: tower_lightning_locked
     sprite: {fileID: 21300000, guid: bfb822f3b5d576446be12b358958a18c, type: 3}
   - key: tower_machine

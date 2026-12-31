@@ -1,0 +1,11 @@
+asset_group,path_pattern,source,license,commercial_ok,notes
+Sprites_UI,Assets/Art/Sprites/UI/*.png,Project-provided bespoke game art,Internal Project License (Proprietary),Yes,"Processed via Tools/process_sprites.py; pivot (0.5,0.5); packed in UIAtlas"
+Sprites_Characters,Assets/Art/Sprites/Characters/*.png,Project-provided bespoke game art,Internal Project License (Proprietary),Yes,"tower_ice.png & tower_lightning.png derived from tower_ice_locked.png & tower_lightning_locked.png; pivot bottom-center"
+Sprites_Enemies,Assets/Art/Sprites/Enemies/*.png,Project-provided bespoke game art,Internal Project License (Proprietary),Yes,"Pivot (0.5,0.08); packed in GameplayAtlas"
+Sprites_Animation,Assets/Art/Sprites/Animation/*.png,Project-provided bespoke game art,Internal Project License (Proprietary),Yes,"4-frame normalized sequences; pivot (0.5,0.08)"
+Sprites_Background,Assets/Art/Sprites/Background/*.png,Project-provided bespoke game art (BO_NEN_LOP_THANH_SAN.webp),Internal Project License (Proprietary),Yes,"Sliced into 4 parallax/stage layers"
+Sprites_FX,Assets/Art/Sprites/FX/*.png,Project-provided bespoke game art,Internal Project License (Proprietary),Yes,"Packed in FXAtlas; no full-screen bloom"
+Audio_Procedural_BGM_SFX,Assets/Scripts/Gameplay/ProceduralAudioService.cs,Runtime procedural DSP synthesis (in-house code),Internal Project License (Proprietary),Yes,"3-layer music + zero-leading-silence SFX; Content-ID safe"
+Font_TMP_LiberationSans,Assets/TextMesh Pro/Fonts/LiberationSans.ttf,Unity TMP Essential Resources (Red Hat Liberation Fonts),SIL Open Font License 1.1 (OFL),Yes,"See Assets/TextMesh Pro/Fonts/LiberationSans - OFL.txt"
+Font_Runtime_Vietnamese_OS,Assets/Scripts/Gameplay/VietnameseFontHelper.cs,OS system fallback fonts at runtime (Segoe UI/Roboto/Arial),OS Platform License (dynamic lookup; not bundled),Yes,"Do NOT redistribute OS TTF files inside build"
+Unity_Packages,Packages/manifest.json,Unity Technologies (URP/uGUI/InputSystem/2D/TestFramework),Unity Companion License / Unity EULA,Yes,"Pinned versions for Unity 6000.7.0f1"

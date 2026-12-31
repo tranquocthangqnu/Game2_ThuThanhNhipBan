@@ -79,13 +79,15 @@ namespace Game2.Gameplay
                 bool enabled = false;
                 string profile = "realistic";
                 int seed = AutoplayPolicy.DefaultSeed;
+                TimingPreset preset = TimingPreset.Default_90_210;
                 for (int i = 0; i < args.Length; i++)
                 {
                     if (args[i] == "-game2_autoplay") enabled = true;
                     else if (args[i] == "-game2_autoplay_profile" && i + 1 < args.Length) profile = args[i + 1];
                     else if (args[i] == "-game2_autoplay_seed" && i + 1 < args.Length && int.TryParse(args[i + 1], out int parsed)) seed = parsed;
+                    else if (args[i] == "-game2_autoplay_timing" && i + 1 < args.Length && args[i + 1].ToLowerInvariant() == "tight") preset = TimingPreset.Tight_75_180;
                 }
-                return AutoplayLaunchConfig.ParseFromFlags(enabled, profile, seed);
+                return AutoplayLaunchConfig.ParseFromFlags(enabled, profile, seed, preset);
             }
             catch
             {
@@ -308,14 +310,22 @@ namespace Game2.Gameplay
                 }
             }
 
-            // Ultimate check: fire on Boss or dense courtyard
-            if (AutoplayPolicy.ShouldCastUltimate(_gm.Chain.CanUseUltimate, engageAlive, _gm.BossActive, wallRatio))
+            // Ultimate check: Normal Ult (doesn't break chain) or True Ult (when holding >=0.4s & chain ready)
+            bool energyReady = _gm.UltEnergy != null && _gm.UltEnergy.IsReady;
+            if (energyReady && engageAlive >= 4 || (energyReady && _gm.BossActive))
             {
-                int chainBefore = _gm.Chain.CurrentChain;
-                if (_gm.TryCastUltimate())
+                if (_policy.ShouldUseTrueUltimate(true, _gm.Chain.CanUseUltimate, _gm.BossActive, engageAlive))
+                {
+                    if (_gm.TryCastTrueUltimate(0.45f))
+                    {
+                        _totalUltCasts++;
+                        Log($"TRUE_ULTIMATE time={_gm.BattleRealtime:0.00} wave={_gm.CurrentWaveIndex + 1} chainAfter={_gm.Chain.CurrentChain}");
+                    }
+                }
+                else if (_gm.TryCastUltimate())
                 {
                     _totalUltCasts++;
-                    Log($"ULTIMATE time={_gm.BattleRealtime:0.00} wave={_gm.CurrentWaveIndex + 1} chainBefore={chainBefore} chainAfter={_gm.Chain.CurrentChain} alive={alive} engageAlive={engageAlive} boss={_gm.BossActive}");
+                    Log($"ULTIMATE time={_gm.BattleRealtime:0.00} wave={_gm.CurrentWaveIndex + 1} chainAfter={_gm.Chain.CurrentChain}");
                 }
             }
 
@@ -343,12 +353,20 @@ namespace Game2.Gameplay
                     break;
                 }
 
+                var noteKind = _gm.BeatScheduler != null ? _gm.BeatScheduler.GetNoteKind(_nextCycleIndex) : BeatNoteKind.Normal;
+                if (noteKind == BeatNoteKind.Forbidden && _policy.ShouldResistForbidden())
+                {
+                    _nextCycleIndex++;
+                    return;
+                }
+
                 var target = _gm.CurrentTarget;
                 bool highPriority = target != null && target.Active &&
-                    (target.HasShield || (target.Def.kind == EnemyKind.Boss && _gm.BossWeakpointActive));
+                    (target.HasShield || noteKind == BeatNoteKind.Parry || noteKind == BeatNoteKind.LastStandGold ||
+                     (target.Def.kind == EnemyKind.Boss && _gm.BossWeakpointActive));
 
-                RhythmGrade grade = _policy.SampleNextGrade(highPriority);
-                double tapOffset = _policy.GetTapOffsetSeconds(grade);
+                RhythmGrade grade = (noteKind == BeatNoteKind.Parry && _policy.Profile != "casual") ? RhythmGrade.Great : _policy.SampleNextGrade(highPriority);
+                double tapOffset = _policy.GetTapOffsetSeconds(grade, _config.TimingPreset);
                 _scheduledTapTime = _nextCycleIndex * cycle + offsetShift + tapOffset;
                 _hasScheduledTap = true;
             }
@@ -357,7 +375,11 @@ namespace Game2.Gameplay
             {
                 if (_gm.CurrentTarget != null && _gm.CurrentTarget.Active && !_gm.Rhythm.IsOverheated(now))
                 {
-                    _gm.OnRhythmTap();
+                    var nk = _gm.BeatScheduler != null ? _gm.BeatScheduler.GetNoteKind(_nextCycleIndex) : BeatNoteKind.Normal;
+                    if (nk == BeatNoteKind.HoldStart && _policy.ShouldSucceedHoldRelease())
+                        _gm.FireHoldReleasePiercingShot();
+                    else
+                        _gm.OnRhythmTap();
                 }
                 _nextCycleIndex = Mathf.Max(_nextCycleIndex + 1, _gm.Rhythm.GetCurrentCycleIndex(now) + 1);
                 _hasScheduledTap = false;

@@ -27,10 +27,48 @@ namespace Game2.Gameplay
         private GameObject _upgradePanel;
         private GameObject _pausePanel;
         private GameObject _settingsPanel;
+        private GameObject _calibrationPanel;
         private GameObject _resultPanel;
         private GameObject _bottomNavBar;
         private GameObject _topMetaBar;
         private GameObject _autoTestBadge;
+
+        // Tower & Wall loadout/synergy
+        private TMP_Text _synergyPreviewText;
+        private Image _tCannonSelBorder, _tIceSelBorder, _tLightSelBorder;
+        private TMP_Text _tIceStats, _tLightStats, _tIceBtnTxt, _tLightBtnTxt;
+        private Button _tIceBtn, _tLightBtn;
+
+        // Chapter selector (10 chapters x 12 stages)
+        private int _viewedChapterIndex = 1;
+        private TMP_Text _chapterTitleText, _chapterDiffText;
+        private TMP_Text[] _stageNodeLabels = new TMP_Text[12];
+        private Image[] _stageNodeImages = new Image[12];
+        private Sprite _unlockedMedSprite, _lockedMedSprite;
+
+        // Đợt A Battle HUD additions
+        private Image _heatBarFill, _ultEnergyFill;
+        private GameObject _feverBanner, _sweetSpotBadge, _introBanner, _onboardingPanel;
+        private TMP_Text _heatText, _synergyHudText, _introBannerText, _onboardingText, _ultHintText;
+
+        // Calibration modal
+        private Slider _calAudioSlider, _calInputSlider;
+        private TMP_Text _calAudioText, _calInputText, _calStatusText;
+        private Image _calTestRing;
+
+        // Upgrade card tags / downsides / reroll
+        private TMP_Text[] _cardTagBadge = new TMP_Text[3];
+        private GameObject[] _cardDownsideBg = new GameObject[3];
+        private TMP_Text[] _cardDownsideTxt = new TMP_Text[3];
+        private Button _rerollBtn;
+        private TMP_Text _rerollBtnTxt;
+
+        // Settings additions
+        private Button _reduceFxBtn, _langBtn;
+        private TMP_Text _reduceFxTxt, _langTxt;
+
+        // Result additions
+        private TMP_Text _resultChallengeCodeTxt;
 
         // Top meta bar
         private TMP_Text _metaBlueText, _metaDiamondText, _metaGoldText, _avatarLvText;
@@ -181,10 +219,23 @@ namespace Game2.Gameplay
                     if (_rhythmOverheatBarRoot != null) _rhythmOverheatBarRoot.SetActive(false);
                     if (_rhythmLblText != null)
                     {
-                        _rhythmLblText.text = "NHỊP";
+                        _rhythmLblText.text = LocalizationService.T("hud.tap_rhythm");
                         _rhythmLblText.color = nearBeat ? new Color(1f, 0.94f, 0.42f) : Color.white;
                     }
                 }
+            }
+
+            if (GM != null && GM.CurrentState == GameScreenState.Calibration && _calTestRing != null)
+            {
+                float cProg = (float)((GM.CalibrationClock % GM.Config.rhythmCycleSeconds) / GM.Config.rhythmCycleSeconds);
+                float scale = Mathf.Lerp(1.35f, 0.48f, cProg);
+                _calTestRing.rectTransform.localScale = Vector3.one * scale;
+                bool near = cProg > 0.86f || cProg < 0.14f;
+                _calTestRing.color = near ? new Color(1f, 0.92f, 0.24f, 1f) : new Color(0.32f, 0.94f, 1f, 0.92f);
+                if (_calStatusText != null)
+                    _calStatusText.text = GM.IsAutoCalibrating
+                        ? LocalizationService.T("cal.auto_prog", GM.CalibrationSamplesMs.Count)
+                        : $"Tổng độ trễ: {GM.Save.audioOffsetMs + GM.Save.inputOffsetMs}ms";
             }
         }
 
@@ -236,6 +287,7 @@ namespace Game2.Gameplay
             BuildUpgradePanel();
             BuildPausePanel();
             BuildSettingsPanel();
+            BuildCalibrationPanel();
             BuildResultPanel();
             BuildGlobalToast();
             BuildAutoTestBadge();
@@ -290,11 +342,13 @@ namespace Game2.Gameplay
             bool showBattleHud = state == GameScreenState.Battle
                 || state == GameScreenState.Upgrade
                 || state == GameScreenState.Pause
-                || (state == GameScreenState.Settings && (GM.StateBeforeSettings == GameScreenState.Battle || GM.StateBeforeSettings == GameScreenState.Pause));
+                || (state == GameScreenState.Settings && (GM.StateBeforeSettings == GameScreenState.Battle || GM.StateBeforeSettings == GameScreenState.Pause))
+                || (state == GameScreenState.Calibration && (GM.StateBeforeCalibration == GameScreenState.Battle || GM.StateBeforeCalibration == GameScreenState.Pause));
             _battleHudPanel.SetActive(showBattleHud);
             _upgradePanel.SetActive(state == GameScreenState.Upgrade);
             _pausePanel.SetActive(state == GameScreenState.Pause);
             _settingsPanel.SetActive(state == GameScreenState.Settings);
+            if (_calibrationPanel != null) _calibrationPanel.SetActive(state == GameScreenState.Calibration);
             _resultPanel.SetActive(state == GameScreenState.Victory || state == GameScreenState.Defeat);
 
             bool showMeta = state == GameScreenState.Lobby || state == GameScreenState.Character || state == GameScreenState.TowerWall || state == GameScreenState.ChapterMap;
@@ -303,6 +357,7 @@ namespace Game2.Gameplay
 
             if (state == GameScreenState.Upgrade) RollUpgradeOffers();
             if (state == GameScreenState.Settings) SyncSettingsUI();
+            if (state == GameScreenState.Calibration) SyncCalibrationUI();
             if (_autoTestBadge != null)
             {
                 _autoTestBadge.SetActive(GM != null && GM.IsAutoplayEnabled);
@@ -349,31 +404,48 @@ namespace Game2.Gameplay
             }
             else if (state == GameScreenState.TowerWall)
             {
-                var mDef = GM.Config.GetTower(TowerKind.MachineGun);
                 var cDef = GM.Config.GetTower(TowerKind.Cannon);
-                float mDmg = mDef.baseDamage * (1f + (GM.Save.towerMachineLevel - 1) * 0.12f);
+                var iDef = GM.Config.GetTower(TowerKind.Ice);
+                var lDef = GM.Config.GetTower(TowerKind.Lightning);
                 float cDmg = cDef.baseDamage * (1f + (GM.Save.towerCannonLevel - 1) * 0.12f);
+                float iDmg = iDef.baseDamage * (1f + (GM.Save.towerIceLevel - 1) * 0.12f);
+                float lDmg = lDef.baseDamage * (1f + (GM.Save.towerLightningLevel - 1) * 0.12f);
                 float wHp = GM.Config.baseWallMaxHp + (GM.Save.wallLevel - 1) * 400f;
 
-                _tMachineStats.text = $"THÁP MÁY Lv.{GM.Save.towerMachineLevel}\nST: {mDmg:0.0} | Tốc: {mDef.fireRate:0.0}/s\nTầm: 55% sân";
-                _tCannonStats.text = $"THÁP PHÁO Lv.{GM.Save.towerCannonLevel}\nST: {cDmg:0.0} | Tốc: {cDef.fireRate:0.0}/s\nNổ vùng: 12% ngang";
+                _tCannonStats.text = $"PHÁO NỔ Lv.{GM.Save.towerCannonLevel}\nST: {cDmg:0} • Nổ vùng";
+                if (_tIceStats != null) _tIceStats.text = $"THÁP BĂNG Lv.{GM.Save.towerIceLevel}\nST: {iDmg:0} • Đóng băng";
+                if (_tLightStats != null) _tLightStats.text = $"THÁP SÉT Lv.{GM.Save.towerLightningLevel}\nST: {lDmg:0} • Nhảy 3-5";
                 _wallStats.text = $"THÀNH PHÁO ĐÀI Lv.{GM.Save.wallLevel}\nMáu tối đa: {wHp:0}\nMặt thành kín, chống leo";
 
-                int mc = GM.GetMetaTowerMachineCost();
                 int cc = GM.GetMetaTowerCannonCost();
+                int ic = GM.GetMetaTowerIceCost();
+                int lc = GM.GetMetaTowerLightningCost();
                 int wc = GM.GetMetaWallCost();
-                _tMachineBtnTxt.text = $"Nâng cấp\n({mc} Xanh)";
-                _tCannonBtnTxt.text = $"Nâng cấp\n({cc} Xanh)";
+                _tCannonBtnTxt.text = $"Nâng ({cc})";
+                if (_tIceBtnTxt != null) _tIceBtnTxt.text = $"Nâng ({ic})";
+                if (_tLightBtnTxt != null) _tLightBtnTxt.text = $"Nâng ({lc})";
                 _wallBtnTxt.text = $"Nâng cấp\n({wc} Xanh)";
-                _tMachineBtn.interactable = GM.Save.goldBlue >= mc;
                 _tCannonBtn.interactable = GM.Save.goldBlue >= cc;
+                if (_tIceBtn != null) _tIceBtn.interactable = GM.Save.goldBlue >= ic;
+                if (_tLightBtn != null) _tLightBtn.interactable = GM.Save.goldBlue >= lc;
                 _wallBtn.interactable = GM.Save.goldBlue >= wc;
+
+                bool selC = GM.Save.selectedTowerLeft == TowerKind.Cannon || GM.Save.selectedTowerRight == TowerKind.Cannon;
+                bool selI = GM.Save.selectedTowerLeft == TowerKind.Ice || GM.Save.selectedTowerRight == TowerKind.Ice;
+                bool selL = GM.Save.selectedTowerLeft == TowerKind.Lightning || GM.Save.selectedTowerRight == TowerKind.Lightning;
+                if (_tCannonSelBorder != null) _tCannonSelBorder.color = selC ? new Color(1f, 0.88f, 0.22f, 1f) : new Color(0.32f, 0.42f, 0.56f, 0.55f);
+                if (_tIceSelBorder != null) _tIceSelBorder.color = selI ? new Color(0.35f, 0.94f, 1f, 1f) : new Color(0.32f, 0.42f, 0.56f, 0.55f);
+                if (_tLightSelBorder != null) _tLightSelBorder.color = selL ? new Color(0.62f, 0.78f, 1f, 1f) : new Color(0.32f, 0.42f, 0.56f, 0.55f);
+
+                if (_synergyPreviewText != null)
+                {
+                    var syn = TowerSynergyRules.Resolve(GM.Save.selectedTowerLeft, GM.Save.selectedTowerRight);
+                    _synergyPreviewText.text = $"CỘNG HƯỞNG: {syn.Title}  •  {syn.ShortDesc}";
+                }
             }
             else if (state == GameScreenState.ChapterMap)
             {
-                _chapterStarsText.text = $"Tổng sao: {GM.Save.stage1Stars} / 30";
-                for (int i = 0; i < 3; i++)
-                    _stage1Stars[i].sprite = Catalog.Get(i < GM.Save.stage1Stars ? "ui_star_on" : "ui_star_off");
+                RefreshChapterMapView();
             }
 
             bool inBattleView = state == GameScreenState.Battle || state == GameScreenState.Upgrade || state == GameScreenState.Pause;
@@ -449,26 +521,72 @@ namespace Game2.Gameplay
                     _battleGoldText.text = $"Vàng: {_prevGold}";
                 }
 
-                if (GM.Chain.CanUseUltimate)
+                if (_ultEnergyFill != null && GM.UltEnergy != null)
+                    _ultEnergyFill.fillAmount = GM.UltEnergy.Fill01;
+
+                bool ultReady = GM.UltEnergy != null && GM.UltEnergy.IsReady;
+                if (ultReady)
                 {
                     if (_prevUltNeeded != 0)
                     {
                         _prevUltNeeded = 0;
-                        _ultCostText.text = "SẴN SÀNG!";
+                        _ultCostText.text = LocalizationService.T("hud.ult_ready");
                     }
                     _ultBtn.interactable = true;
-                    _ultBtn.image.color = Color.white;
+                    _ultBtn.image.color = GM.CanTriggerTrueUltimate ? new Color(1f, 0.78f, 0.35f, 1f) : Color.white;
+                    if (_ultHintText != null) _ultHintText.text = GM.CanTriggerTrueUltimate ? LocalizationService.T("hud.ult_true_hint") : "CHẠM: KHÔNG TRỪ CHUỖI";
                 }
                 else
                 {
-                    int need = GM.Chain.ChainNeededForUltimate;
-                    if (need != _prevUltNeeded)
+                    int pct = GM.UltEnergy != null ? Mathf.RoundToInt(GM.UltEnergy.Fill01 * 100f) : 0;
+                    if (pct != _prevUltNeeded)
                     {
-                        _prevUltNeeded = need;
-                        _ultCostText.text = $"Thiếu {need}";
+                        _prevUltNeeded = pct;
+                        _ultCostText.text = $"{pct}%";
                     }
                     _ultBtn.interactable = false;
                     _ultBtn.image.color = new Color(0.55f, 0.56f, 0.64f, 0.96f);
+                    if (_ultHintText != null) _ultHintText.text = "";
+                }
+
+                // Fever / Heat / Synergy / Intro / Onboarding banners
+                if (_heatBarFill != null && GM.WeaponHeat != null)
+                {
+                    _heatBarFill.fillAmount = GM.WeaponHeat.Heat01;
+                    _heatBarFill.color = GM.WeaponHeat.IsSweetSpot
+                        ? new Color(1f, 0.52f, 0.12f)
+                        : (GM.WeaponHeat.Heat01 > 0.95f ? new Color(1f, 0.20f, 0.14f) : new Color(0.32f, 0.78f, 1f));
+                }
+                if (_heatText != null && GM.WeaponHeat != null)
+                    _heatText.text = GM.WeaponHeat.IsSweetSpot ? "NHIỆT NGỌT +35%" : $"NHIỆT {Mathf.RoundToInt(GM.WeaponHeat.Heat01 * 100f)}%";
+                if (_feverBanner != null && GM.Fever != null)
+                {
+                    _feverBanner.SetActive(GM.Fever.IsActive);
+                    if (GM.Fever.IsActive)
+                    {
+                        var fRt = _feverBanner.GetComponent<RectTransform>();
+                        if (GM.BossActive)
+                            SetAnchors(fRt, new Vector2(0.30f, 0.742f), new Vector2(0.70f, 0.778f));
+                        else
+                            SetAnchors(fRt, new Vector2(0.30f, 0.852f), new Vector2(0.70f, 0.888f));
+                    }
+                }
+                if (_sweetSpotBadge != null && GM.WeaponHeat != null)
+                    _sweetSpotBadge.SetActive(false); // already displayed clearly inside HeatBox!
+                if (_synergyHudText != null)
+                    _synergyHudText.text = GM.ActiveSynergy.Kind != TowerSynergyKind.None ? $"★ {GM.ActiveSynergy.Title}" : "";
+                if (_introBanner != null)
+                {
+                    _introBanner.SetActive(GM.IntroBannerTimer > 0f);
+                    if (GM.IntroBannerTimer > 0f && _introBannerText != null)
+                        _introBannerText.text = GM.IntroBannerText;
+                }
+                if (_onboardingPanel != null)
+                {
+                    bool showOnb = state == GameScreenState.Battle && (GM.OnboardingStep == 1 || GM.OnboardingStep == 2);
+                    _onboardingPanel.SetActive(showOnb);
+                    if (showOnb && _onboardingText != null)
+                        _onboardingText.text = GM.OnboardingStep == 1 ? LocalizationService.T("onb.bubble1") : LocalizationService.T("onb.bubble2");
                 }
 
                 // Distinct Boss HP bar + sub-status strip
@@ -539,8 +657,20 @@ namespace Game2.Gameplay
                     _cardTitle[i].text = offer.Title;
                     _cardLevel[i].text = offer.LevelText;
                     _cardDesc[i].text = offer.EffectText;
-                    _cardPriceBadge[i].text = maxed ? "ĐÃ ĐẠT TỐI ĐA" : $"Giá: {offer.Cost} Vàng";
+                    _cardPriceBadge[i].text = maxed ? "ĐÃ ĐẠT TỐI ĐA" : (offer.Cost == 0 ? "MIỄN PHÍ (GIAO KÈO)" : $"Giá: {offer.Cost} Vàng");
                     if (_cardIcon[i] != null) _cardIcon[i].sprite = Catalog.Get(offer.IconKey);
+                    if (_cardTagBadge[i] != null)
+                    {
+                        string tName = UpgradeOfferRules.GetTagDisplayName(offer.Tag);
+                        int tCount = offer.Tag != CardTag.None ? GM.GetTagCount(offer.Tag) : 0;
+                        _cardTagBadge[i].text = string.IsNullOrEmpty(tName) ? "" : $"{tName} {tCount}/3";
+                    }
+                    if (_cardDownsideBg[i] != null)
+                    {
+                        bool hasDown = offer.IsPact && !string.IsNullOrEmpty(offer.DownsideText);
+                        _cardDownsideBg[i].SetActive(hasDown);
+                        if (hasDown && _cardDownsideTxt[i] != null) _cardDownsideTxt[i].text = offer.DownsideText;
+                    }
 
                     // Affordability dimming: keep price & effect readable while clearly marking dimmed/unavailable!
                     if (maxed)
@@ -571,11 +701,19 @@ namespace Game2.Gameplay
                         _cardPriceBadge[i].color = new Color(1f, 0.62f, 0.56f);
                     }
                 }
+                if (_rerollBtn != null && _rerollBtnTxt != null)
+                {
+                    int rCost = GM.GetRerollCost();
+                    _rerollBtnTxt.text = LocalizationService.T("upg.reroll", rCost);
+                    _rerollBtn.interactable = GM.BattleGold >= rCost;
+                }
             }
 
             // Result Modal (Victory & Defeat) — cached header sprites, zero per-refresh texture allocation
             if (state == GameScreenState.Victory)
             {
+                if (_resultChallengeCodeTxt != null)
+                    _resultChallengeCodeTxt.text = string.IsNullOrEmpty(GM.LastChallengeCode) ? "" : LocalizationService.T("res.challenge_code", GM.LastChallengeCode);
                 _resultTitle.text = "CHIẾN THẮNG!";
                 _resultTitle.color = new Color(1f, 0.90f, 0.30f);
                 if (_resultHeaderBand != null && _victoryHeaderSprite != null)
@@ -755,34 +893,41 @@ namespace Game2.Gameplay
             _towerWallPanel = p.gameObject;
 
             CreateSpriteButton(p, "Back", Catalog.Get("ui_btn_back"), new Vector2(0.03f, 0.90f), new Vector2(0.15f, 0.98f), () => GM.SetScreen(GameScreenState.Lobby));
-            CreatePillLabel(p, "Title", "THÁP & THÀNH", 36, new Color(1f, 0.92f, 0.42f), new Vector2(0.19f, 0.902f), new Vector2(0.86f, 0.978f));
+            CreatePillLabel(p, "Title", "THÁP & CỘNG HƯỞNG", 34, new Color(1f, 0.92f, 0.42f), new Vector2(0.19f, 0.902f), new Vector2(0.86f, 0.978f));
 
-            // Machine Gun card
-            var c1 = CreateSpriteImage(p, "MachineCard", Catalog.Get("ui_card_empty"), new Vector2(0.035f, 0.48f), new Vector2(0.48f, 0.87f), false);
-            CreateSpriteImage(c1.rectTransform, "Img", Catalog.Get("tower_machine"), new Vector2(0.14f, 0.50f), new Vector2(0.86f, 0.91f), true);
-            _tMachineStats = CreateText(c1.rectTransform, "Stats", "", 22, Color.white, TextAlignmentOptions.Center, new Vector2(0.08f, 0.23f), new Vector2(0.92f, 0.51f), outline: true);
-            _tMachineBtn = CreateGlossyButton(c1.rectTransform, "BtnUpgM", new Color(0.94f, 0.55f, 0.10f), new Vector2(0.10f, 0.05f), new Vector2(0.90f, 0.20f), () => GM.TryMetaUpgradeTowerMachine(), out _tMachineBtnTxt, "Nâng cấp", 23);
+            // Synergy Banner (shows active 2-of-3 tower combo!)
+            var synBar = CreateStyledPanel(p, "SynergyPreview", new Vector2(0.035f, 0.80f), new Vector2(0.965f, 0.885f), new Color(0.08f, 0.22f, 0.40f, 0.96f), new Color(1f, 0.84f, 0.24f, 0.98f));
+            _synergyPreviewText = CreateText(synBar, "Txt", "CỘNG HƯỞNG: MẢNH VỠ", 22, new Color(1f, 0.92f, 0.36f), TextAlignmentOptions.Center, new Vector2(0.03f, 0.08f), new Vector2(0.97f, 0.92f), outline: true);
 
-            // Cannon card
-            var c2 = CreateSpriteImage(p, "CannonCard", Catalog.Get("ui_card_empty"), new Vector2(0.52f, 0.48f), new Vector2(0.965f, 0.87f), false);
-            CreateSpriteImage(c2.rectTransform, "Img", Catalog.Get("tower_cannon"), new Vector2(0.14f, 0.50f), new Vector2(0.86f, 0.91f), true);
-            _tCannonStats = CreateText(c2.rectTransform, "Stats", "", 22, Color.white, TextAlignmentOptions.Center, new Vector2(0.08f, 0.23f), new Vector2(0.92f, 0.51f), outline: true);
-            _tCannonBtn = CreateGlossyButton(c2.rectTransform, "BtnUpgC", new Color(0.94f, 0.55f, 0.10f), new Vector2(0.10f, 0.05f), new Vector2(0.90f, 0.20f), () => GM.TryMetaUpgradeTowerCannon(), out _tCannonBtnTxt, "Nâng cấp", 23);
+            // 3 Selectable Towers: Pháo, Băng, Sét (pick any 2 — no duplicates!)
+            var cC = CreateStyledPanel(p, "CannonCard", new Vector2(0.025f, 0.34f), new Vector2(0.335f, 0.78f), new Color(0.07f, 0.18f, 0.32f, 0.96f), new Color(1f, 0.84f, 0.24f, 0.95f));
+            _tCannonSelBorder = cC.GetComponent<Image>();
+            var cBtn = cC.gameObject.AddComponent<Button>(); cBtn.targetGraphic = _tCannonSelBorder; cBtn.onClick.AddListener(() => GM.ToggleTowerInLoadout(TowerKind.Cannon));
+            CreateSpriteImage(cC, "Img", Catalog.Get("tower_cannon"), new Vector2(0.12f, 0.48f), new Vector2(0.88f, 0.91f), true).raycastTarget = false;
+            _tCannonStats = CreateText(cC, "Stats", "", 18, Color.white, TextAlignmentOptions.Center, new Vector2(0.05f, 0.23f), new Vector2(0.95f, 0.48f), outline: true);
+            _tCannonBtn = CreateGlossyButton(cC, "BtnUpgC", new Color(0.94f, 0.55f, 0.10f), new Vector2(0.08f, 0.05f), new Vector2(0.92f, 0.20f), () => GM.TryMetaUpgradeTowerCannon(), out _tCannonBtnTxt, "Nâng", 19);
+
+            var cI = CreateStyledPanel(p, "IceCard", new Vector2(0.345f, 0.34f), new Vector2(0.655f, 0.78f), new Color(0.07f, 0.18f, 0.32f, 0.96f), new Color(0.35f, 0.92f, 1f, 0.95f));
+            _tIceSelBorder = cI.GetComponent<Image>();
+            var iBtn = cI.gameObject.AddComponent<Button>(); iBtn.targetGraphic = _tIceSelBorder; iBtn.onClick.AddListener(() => GM.ToggleTowerInLoadout(TowerKind.Ice));
+            CreateSpriteImage(cI, "Img", Catalog.Get("tower_ice") ?? Catalog.Get("tower_ice_locked"), new Vector2(0.12f, 0.48f), new Vector2(0.88f, 0.91f), true).raycastTarget = false;
+            _tIceStats = CreateText(cI, "Stats", "", 18, Color.white, TextAlignmentOptions.Center, new Vector2(0.05f, 0.23f), new Vector2(0.95f, 0.48f), outline: true);
+            _tIceBtn = CreateGlossyButton(cI, "BtnUpgI", new Color(0.18f, 0.68f, 0.92f), new Vector2(0.08f, 0.05f), new Vector2(0.92f, 0.20f), () => GM.TryMetaUpgradeTowerIce(), out _tIceBtnTxt, "Nâng", 19);
+
+            var cL = CreateStyledPanel(p, "LightningCard", new Vector2(0.665f, 0.34f), new Vector2(0.975f, 0.78f), new Color(0.07f, 0.18f, 0.32f, 0.96f), new Color(0.62f, 0.78f, 1f, 0.95f));
+            _tLightSelBorder = cL.GetComponent<Image>();
+            var lBtn = cL.gameObject.AddComponent<Button>(); lBtn.targetGraphic = _tLightSelBorder; lBtn.onClick.AddListener(() => GM.ToggleTowerInLoadout(TowerKind.Lightning));
+            CreateSpriteImage(cL, "Img", Catalog.Get("tower_lightning") ?? Catalog.Get("tower_lightning_locked"), new Vector2(0.12f, 0.48f), new Vector2(0.88f, 0.91f), true).raycastTarget = false;
+            _tLightStats = CreateText(cL, "Stats", "", 18, Color.white, TextAlignmentOptions.Center, new Vector2(0.05f, 0.23f), new Vector2(0.95f, 0.48f), outline: true);
+            _tLightBtn = CreateGlossyButton(cL, "BtnUpgL", new Color(0.45f, 0.50f, 0.94f), new Vector2(0.08f, 0.05f), new Vector2(0.92f, 0.20f), () => GM.TryMetaUpgradeTowerLightning(), out _tLightBtnTxt, "Nâng", 19);
+
+            CreateText(p, "TipPair", "Chạm vào thẻ tháp để lắp 2 trong 3 tháp (không trùng loại)", 20, new Color(0.82f, 0.94f, 1f), TextAlignmentOptions.Center, new Vector2(0.04f, 0.27f), new Vector2(0.96f, 0.33f), outline: true);
 
             // Wall card (matched gold beveled frame)
-            var cw = CreateStyledPanel(p, "WallCard", new Vector2(0.035f, 0.265f), new Vector2(0.965f, 0.455f), new Color(0.08f, 0.20f, 0.36f, 0.96f), new Color(0.94f, 0.78f, 0.30f, 0.96f));
+            var cw = CreateStyledPanel(p, "WallCard", new Vector2(0.035f, 0.05f), new Vector2(0.965f, 0.255f), new Color(0.08f, 0.20f, 0.36f, 0.96f), new Color(0.94f, 0.78f, 0.30f, 0.96f));
             CreateSpriteImage(cw, "WallImg", Catalog.Get("wall_full"), new Vector2(0.03f, 0.10f), new Vector2(0.28f, 0.90f), true);
             _wallStats = CreateText(cw, "Stats", "", 24, Color.white, TextAlignmentOptions.Left, new Vector2(0.30f, 0.12f), new Vector2(0.69f, 0.88f), outline: true);
             _wallBtn = CreateGlossyButton(cw, "BtnUpgW", new Color(0.20f, 0.74f, 0.34f), new Vector2(0.70f, 0.18f), new Vector2(0.96f, 0.82f), () => GM.TryMetaUpgradeWall(), out _wallBtnTxt, "Nâng cấp", 23);
-
-            // Locked Ice & Lightning cards (clickable unlock condition!)
-            var l1 = CreateSpriteImage(p, "IceLocked", Catalog.Get("ui_card_locked"), new Vector2(0.035f, 0.03f), new Vector2(0.48f, 0.24f), false);
-            var l1Btn = l1.gameObject.AddComponent<Button>(); l1Btn.targetGraphic = l1; l1Btn.onClick.AddListener(() => ShowToast("Tháp Băng: Mở khóa ở Lv.15"));
-            CreateText(l1.rectTransform, "Txt", "THÁP BĂNG\nMở ở Lv. 15", 22, new Color(0.88f, 0.94f, 1f), TextAlignmentOptions.Bottom, new Vector2(0.06f, 0.08f), new Vector2(0.94f, 0.44f), outline: true);
-
-            var l2 = CreateSpriteImage(p, "LightLocked", Catalog.Get("ui_card_locked"), new Vector2(0.52f, 0.03f), new Vector2(0.965f, 0.24f), false);
-            var l2Btn = l2.gameObject.AddComponent<Button>(); l2Btn.targetGraphic = l2; l2Btn.onClick.AddListener(() => ShowToast("Tháp Sét: Mở khóa ở Lv.20"));
-            CreateText(l2.rectTransform, "Txt", "THÁP SÉT\nMở ở Lv. 20", 22, new Color(0.88f, 0.94f, 1f), TextAlignmentOptions.Bottom, new Vector2(0.06f, 0.08f), new Vector2(0.94f, 0.44f), outline: true);
         }
 
         private void BuildChapterMapPanel()
@@ -791,85 +936,48 @@ namespace Game2.Gameplay
             _chapterMapPanel = p.gameObject;
 
             CreateSpriteImage(p, "MapBg", Catalog.Get("bg_mountains_waterfalls"), new Vector2(0, 0), new Vector2(1, 1), false).color = new Color(0.62f, 0.74f, 0.90f, 0.62f);
-            CreateSpriteImage(p, "MapDecoL", Catalog.Get("deco_crystal"), new Vector2(0.01f, 0.13f), new Vector2(0.24f, 0.28f), true);
-            CreateSpriteImage(p, "MapDecoR", Catalog.Get("wall_full"), new Vector2(0.32f, 0.82f), new Vector2(0.68f, 0.915f), true).color = new Color(0.9f, 0.95f, 1f, 0.45f);
-            CreateSpriteButton(p, "Back", Catalog.Get("ui_btn_back"), new Vector2(0.03f, 0.905f), new Vector2(0.15f, 0.982f), () => GM.SetScreen(GameScreenState.Lobby));
-            CreatePillLabel(p, "Title", "CHƯƠNG 1: PHÁO ĐÀI", 36, new Color(1f, 0.92f, 0.45f), new Vector2(0.19f, 0.908f), new Vector2(0.84f, 0.98f));
+            CreateSpriteButton(p, "Back", Catalog.Get("ui_btn_back"), new Vector2(0.03f, 0.905f), new Vector2(0.14f, 0.980f), () => GM.SetScreen(GameScreenState.Lobby));
+            CreateGlossyButton(p, "PrevCh", new Color(0.16f, 0.38f, 0.62f), new Vector2(0.15f, 0.912f), new Vector2(0.24f, 0.974f), () => { _viewedChapterIndex = Mathf.Max(1, _viewedChapterIndex - 1); RefreshChapterMapView(); }, out _, "<", 28);
+            _chapterTitleText = CreatePillLabel(p, "Title", "CHƯƠNG 1/10: PHÁO ĐÀI", 27, new Color(1f, 0.92f, 0.45f), new Vector2(0.25f, 0.908f), new Vector2(0.84f, 0.978f));
+            CreateGlossyButton(p, "NextCh", new Color(0.16f, 0.38f, 0.62f), new Vector2(0.85f, 0.912f), new Vector2(0.95f, 0.974f), () => { _viewedChapterIndex = Mathf.Min(10, _viewedChapterIndex + 1); RefreshChapterMapView(); }, out _, ">", 28);
 
-            // Shifted higher so BOSS 10 pill sits well above footer bar!
+            _unlockedMedSprite = CreateMedallionSprite(new Color(0.10f, 0.66f, 0.42f, 1f), new Color(1f, 0.84f, 0.24f, 1f));
+            _lockedMedSprite = CreateMedallionSprite(new Color(0.18f, 0.26f, 0.38f, 0.96f), new Color(0.74f, 0.70f, 0.56f, 0.96f));
+
+            // 12-stage layout: 10 main + 11 special + 12 boss (matches 10 chapters × 12 stages architecture!)
             Vector2[] nodes = {
-                new Vector2(0.50f, 0.805f), new Vector2(0.71f, 0.730f), new Vector2(0.29f, 0.660f),
-                new Vector2(0.70f, 0.590f), new Vector2(0.30f, 0.520f), new Vector2(0.71f, 0.450f),
-                new Vector2(0.29f, 0.380f), new Vector2(0.70f, 0.310f), new Vector2(0.30f, 0.245f),
-                new Vector2(0.50f, 0.180f)
+                new Vector2(0.24f, 0.80f), new Vector2(0.50f, 0.76f), new Vector2(0.76f, 0.72f),
+                new Vector2(0.24f, 0.62f), new Vector2(0.50f, 0.58f), new Vector2(0.76f, 0.54f),
+                new Vector2(0.24f, 0.44f), new Vector2(0.50f, 0.40f), new Vector2(0.76f, 0.36f),
+                new Vector2(0.26f, 0.26f), new Vector2(0.50f, 0.22f), new Vector2(0.74f, 0.20f)
             };
 
-            // Stronger curved Bezier stepping stones with bold dark outline
-            var stepDotSprite = CreateBeveledPillSprite(new Color(1f, 0.84f, 0.28f, 1f), new Color(0.24f, 0.14f, 0.04f, 1f));
-            var lockedDotSprite = CreateBeveledPillSprite(new Color(0.86f, 0.78f, 0.62f, 0.98f), new Color(0.14f, 0.12f, 0.10f, 0.98f));
-            for (int i = 0; i < nodes.Length - 1; i++)
+            for (int i = 0; i < 12; i++)
             {
-                Vector2 p0 = nodes[i];
-                Vector2 p2 = nodes[i + 1];
-                Vector2 dir = p2 - p0;
-                Vector2 perp = new Vector2(-dir.y, dir.x).normalized;
-                float curveSign = (i % 2 == 0) ? 1f : -1f;
-                Vector2 p1 = (p0 + p2) * 0.5f + perp * (0.075f * curveSign);
-
-                int dots = 9;
-                for (int d = 1; d < dots; d++)
-                {
-                    float t = d / (float)dots;
-                    float it = 1f - t;
-                    Vector2 pt = it * it * p0 + 2f * it * t * p1 + t * t * p2;
-                    float rxDot = i == 0 ? 0.020f : 0.017f;
-                    float ryDot = rxDot * 0.56f;
-                    var dotGo = new GameObject($"Step_{i}_{d}", typeof(RectTransform), typeof(Image));
-                    dotGo.transform.SetParent(p, false);
-                    var dotRt = dotGo.GetComponent<RectTransform>();
-                    SetAnchors(dotRt, new Vector2(pt.x - rxDot, pt.y - ryDot), new Vector2(pt.x + rxDot, pt.y + ryDot));
-                    var dotImg = dotGo.GetComponent<Image>();
-                    dotImg.sprite = i == 0 ? stepDotSprite : lockedDotSprite;
-                    dotImg.preserveAspect = true;
-                }
-            }
-
-            // Clean glossy medallions — Stage 1 emerald-gold with bold crisp "1", locked 2..9 dark blue-slate + white number
-            var unlockedMedSprite = CreateMedallionSprite(new Color(0.10f, 0.66f, 0.42f, 1f), new Color(1f, 0.84f, 0.24f, 1f));
-            var lockedMedSprite = CreateMedallionSprite(new Color(0.18f, 0.26f, 0.38f, 0.96f), new Color(0.74f, 0.70f, 0.56f, 0.96f));
-            for (int i = 0; i < 10; i++)
-            {
-                bool unlocked = i == 0;
-                bool isBoss = i == 9;
+                bool isSpecial = i == 10;
+                bool isBoss = i == 11;
                 Vector2 pos = nodes[i];
-                float rx = isBoss ? 0.095f : 0.068f;
-                float ry = isBoss ? 0.054f : 0.040f;
-
-                var medSprite = isBoss ? Catalog.Get("ui_btn_ultimate") : (unlocked ? unlockedMedSprite : lockedMedSprite);
-                var img = CreateSpriteImage(p, $"Stage_{i + 1}", medSprite,
-                    new Vector2(pos.x - rx, pos.y - ry),
-                    new Vector2(pos.x + rx, pos.y + ry), true);
+                float rx = isBoss ? 0.088f : 0.068f;
+                float ry = isBoss ? 0.052f : 0.042f;
+                var img = CreateSpriteImage(p, $"Stage_{i + 1}", isBoss ? Catalog.Get("ui_btn_ultimate") : _lockedMedSprite,
+                    new Vector2(pos.x - rx, pos.y - ry), new Vector2(pos.x + rx, pos.y + ry), true);
+                _stageNodeImages[i] = img;
 
                 var btn = img.gameObject.AddComponent<Button>();
                 btn.targetGraphic = img;
                 int stageNum = i + 1;
-                if (unlocked)
-                    btn.onClick.AddListener(() => GM.StartNewBattle());
-                else
-                    btn.onClick.AddListener(() => ShowToast($"Màn {stageNum}: Vượt màn {stageNum - 1} để mở khóa"));
+                btn.onClick.AddListener(() =>
+                {
+                    if (_viewedChapterIndex == 1 && stageNum == 1) GM.StartNewBattle();
+                    else ShowToast($"Chương {_viewedChapterIndex} Màn {stageNum}: Sẽ mở ở đợt cập nhật tiếp!");
+                });
 
+                _stageNodeLabels[i] = CreateText(img.rectTransform, "Num", isBoss ? "" : (isSpecial ? "ĐẶC\n11" : $"{stageNum}"), isSpecial ? 19 : 30, Color.white, TextAlignmentOptions.Center, Vector2.zero, Vector2.one, outline: true);
                 if (isBoss)
                 {
-                    CreateSpriteImage(img.rectTransform, "BossEmblem", Catalog.Get("boss_dragon"), new Vector2(0.12f, 0.20f), new Vector2(0.88f, 0.90f), true);
-                    CreatePillLabel(p, $"SLbl_{i}", "BOSS 10", 22, new Color(1f, 0.84f, 0.36f), new Vector2(pos.x - 0.105f, pos.y - ry - 0.032f), new Vector2(pos.x + 0.105f, pos.y - ry - 0.001f));
+                    CreateSpriteImage(img.rectTransform, "BossEmblem", Catalog.Get("boss_dragon"), new Vector2(0.12f, 0.18f), new Vector2(0.88f, 0.90f), true).raycastTarget = false;
+                    CreatePillLabel(p, "Boss12Lbl", "BOSS 12", 18, new Color(1f, 0.88f, 0.34f), new Vector2(pos.x - 0.095f, pos.y - ry - 0.032f), new Vector2(pos.x + 0.095f, pos.y - ry - 0.001f));
                 }
-                else
-                {
-                    CreateText(img.rectTransform, "Num", $"{stageNum}", unlocked ? 40 : 32, unlocked ? new Color(1f, 0.98f, 0.72f) : Color.white, TextAlignmentOptions.Center, Vector2.zero, Vector2.one, outline: true);
-                    if (unlocked)
-                        CreatePillLabel(p, $"SLbl_{i}", "CHƠI NGAY", 20, new Color(1f, 0.92f, 0.32f), new Vector2(pos.x - 0.105f, pos.y - ry - 0.028f), new Vector2(pos.x + 0.105f, pos.y - ry + 0.002f));
-                }
-
                 if (i == 0)
                 {
                     for (int s = 0; s < 3; s++)
@@ -877,17 +985,49 @@ namespace Game2.Gameplay
                 }
             }
 
-            // High-contrast, large-font footer bar
             var foot = CreateStyledPanel(p, "ChapterFooter", new Vector2(0.03f, 0.015f), new Vector2(0.97f, 0.105f), new Color(0.05f, 0.12f, 0.24f, 0.96f), new Color(0.94f, 0.78f, 0.28f, 0.96f));
-            CreateText(foot, "Diff", "Độ khó: Thường\nTiến trình: 1/10 màn", 25, Color.white, TextAlignmentOptions.Left, new Vector2(0.04f, 0.08f), new Vector2(0.46f, 0.92f), outline: true);
-            _chapterStarsText = CreateText(foot, "TotalStars", "Tổng sao: 0 / 30", 29, new Color(1f, 0.90f, 0.28f), TextAlignmentOptions.Center, new Vector2(0.44f, 0.08f), new Vector2(0.78f, 0.92f), outline: true);
-            CreateSpriteImage(foot, "RewardChest", Catalog.Get("ui_chest"), new Vector2(0.79f, 0.08f), new Vector2(0.96f, 0.92f), true);
+            _chapterDiffText = CreateText(foot, "Diff", "Độ khó: Thường\n12 màn (10 chính + 1 đặc biệt + 1 boss)", 20, Color.white, TextAlignmentOptions.Left, new Vector2(0.04f, 0.08f), new Vector2(0.56f, 0.92f), outline: true);
+            _chapterStarsText = CreateText(foot, "TotalStars", "Tổng sao: 0 / 36", 25, new Color(1f, 0.90f, 0.28f), TextAlignmentOptions.Center, new Vector2(0.54f, 0.08f), new Vector2(0.82f, 0.92f), outline: true);
+            CreateSpriteImage(foot, "RewardChest", Catalog.Get("ui_chest"), new Vector2(0.82f, 0.08f), new Vector2(0.96f, 0.92f), true);
+        }
+
+        private void RefreshChapterMapView()
+        {
+            if (GM == null || GM.Config == null || GM.Config.chapters == null || GM.Config.chapters.Count == 0) return;
+            int idx = Mathf.Clamp(_viewedChapterIndex - 1, 0, GM.Config.chapters.Count - 1);
+            var ch = GM.Config.chapters[idx];
+            if (_chapterTitleText != null) _chapterTitleText.text = $"CHƯƠNG {ch.chapterIndex}/10: {ch.title}";
+            if (_chapterDiffText != null) _chapterDiffText.text = ch.playableInBuild ? $"Cơ chế: {ch.mechanicSummary}\nTiến trình: 1/12 màn" : $"(Khóa — Đợt B/C)\n{ch.mechanicSummary}";
+            if (_chapterStarsText != null) _chapterStarsText.text = ch.chapterIndex == 1 ? $"Sao: {GM.Save.stage1Stars} / 36" : "0 / 36";
+            for (int i = 0; i < 12; i++)
+            {
+                if (_stageNodeImages[i] != null && i < 11)
+                    _stageNodeImages[i].sprite = (ch.chapterIndex == 1 && i == 0) ? _unlockedMedSprite : _lockedMedSprite;
+            }
+            for (int i = 0; i < 3; i++)
+            {
+                if (_stage1Stars[i] != null)
+                {
+                    _stage1Stars[i].gameObject.SetActive(ch.chapterIndex == 1);
+                    _stage1Stars[i].sprite = Catalog.Get(i < GM.Save.stage1Stars ? "ui_star_on" : "ui_star_off");
+                }
+            }
         }
 
         private void BuildBattleHudPanel()
         {
             var p = CreateTransparentRoot(_safeRoot, "BattleHudScreen");
             _battleHudPanel = p.gameObject;
+
+            // Expanded lower-half rhythm touch zone (placed FIRST behind buttons so Ultimate/Pause stay clickable!)
+            var touchZoneGo = new GameObject("LowerHalfRhythmZone", typeof(RectTransform), typeof(Image));
+            touchZoneGo.transform.SetParent(p, false);
+            var tzRt = touchZoneGo.GetComponent<RectTransform>();
+            SetAnchors(tzRt, new Vector2(0f, 0f), new Vector2(1f, 0.50f));
+            var tzImg = touchZoneGo.GetComponent<Image>();
+            tzImg.color = new Color(0f, 0f, 0f, 0f);
+            tzImg.raycastTarget = true;
+            AttachPointerHandlers(touchZoneGo, () => GM.OnRhythmPointerDown(), () => GM.OnRhythmPointerUp());
 
             // Top bar: Wall HP bar (safe >= 3% side margins)
             var wallFrame = CreateSpriteImage(p, "WallHpFrame", Catalog.Get("ui_bar_wall"), new Vector2(0.03f, 0.922f), new Vector2(0.635f, 0.982f), false);
@@ -993,15 +1133,61 @@ namespace Game2.Gameplay
             _rhythmOverheatBarRoot = ohBarBg.gameObject;
             _rhythmOverheatBarRoot.SetActive(false);
 
-            _ultBtn = CreateSpriteButton(p, "UltimateBtn", Catalog.Get("ui_btn_ultimate"), new Vector2(0.655f, 0.046f), new Vector2(0.800f, 0.138f), () => GM.TryCastUltimate());
+            _ultBtn = CreateSpriteButton(p, "UltimateBtn", Catalog.Get("ui_btn_ultimate"), new Vector2(0.655f, 0.046f), new Vector2(0.800f, 0.138f), null);
             _ultBtn.transition = Selectable.Transition.None;
-            var ultLblPill = CreatePillLabel(_ultBtn.GetComponent<RectTransform>(), "UltLbl", "Thiếu 50", 19, new Color(1f, 0.94f, 0.45f), new Vector2(-0.14f, -0.26f), new Vector2(1.14f, 0.06f));
+            AttachPointerHandlers(_ultBtn.gameObject, () => GM.OnUltimatePointerDown(), () => GM.OnUltimatePointerUp());
+            var ultEnBg = CreateBox(_ultBtn.GetComponent<RectTransform>(), "EnergyBg", new Vector2(0.05f, 1.03f), new Vector2(0.95f, 1.15f), new Color(0.08f, 0.12f, 0.22f, 0.94f));
+            var uEnGo = new GameObject("Fill", typeof(RectTransform), typeof(Image));
+            uEnGo.transform.SetParent(ultEnBg, false);
+            _ultEnergyFill = uEnGo.GetComponent<Image>();
+            _ultEnergyFill.sprite = _whiteUiSprite;
+            _ultEnergyFill.color = new Color(1f, 0.80f, 0.20f);
+            _ultEnergyFill.type = Image.Type.Filled;
+            _ultEnergyFill.fillMethod = Image.FillMethod.Horizontal;
+            StretchFull(_ultEnergyFill.rectTransform, 1);
+            var ultLblPill = CreatePillLabel(_ultBtn.GetComponent<RectTransform>(), "UltLbl", "0%", 18, new Color(1f, 0.94f, 0.45f), new Vector2(-0.14f, -0.26f), new Vector2(1.14f, 0.06f));
             _ultCostText = ultLblPill;
+            _ultHintText = CreateText(_ultBtn.GetComponent<RectTransform>(), "UltHint", "", 13, new Color(1f, 0.86f, 0.24f), TextAlignmentOptions.Center, new Vector2(-0.30f, 1.16f), new Vector2(1.30f, 1.38f), outline: true);
+
+            // Weapon Heat bar + Synergy HUD chip + Fever / Sweet-Spot / Intro / Onboarding banners
+            var heatBg = CreateStyledPanel(p, "HeatBox", new Vector2(0.478f, 0.025f), new Vector2(0.642f, 0.095f), new Color(0.08f, 0.12f, 0.20f, 0.92f), new Color(1f, 0.56f, 0.18f, 0.85f));
+            var hTrack = CreateBox(heatBg, "Track", new Vector2(0.08f, 0.18f), new Vector2(0.92f, 0.52f), new Color(0.05f, 0.06f, 0.10f, 0.90f));
+            var hfGo = new GameObject("Fill", typeof(RectTransform), typeof(Image));
+            hfGo.transform.SetParent(hTrack, false);
+            _heatBarFill = hfGo.GetComponent<Image>();
+            _heatBarFill.sprite = _whiteUiSprite;
+            _heatBarFill.type = Image.Type.Filled;
+            _heatBarFill.fillMethod = Image.FillMethod.Horizontal;
+            StretchFull(_heatBarFill.rectTransform, 1);
+            _heatText = CreateText(heatBg, "HeatTxt", "NHIỆT 0%", 14, Color.white, TextAlignmentOptions.Center, new Vector2(0.04f, 0.52f), new Vector2(0.96f, 0.94f), outline: true);
+
+            _synergyHudText = CreateText(p, "SynergyHud", "", 16, new Color(0.55f, 0.95f, 1f), TextAlignmentOptions.Center, new Vector2(0.46f, 0.100f), new Vector2(0.66f, 0.130f), outline: true);
+
+            var fevRt = CreateStyledPanel(p, "FeverBanner", new Vector2(0.30f, 0.852f), new Vector2(0.70f, 0.888f), new Color(0.86f, 0.42f, 0.04f, 0.94f), new Color(1f, 0.92f, 0.24f, 1f));
+            _feverBanner = fevRt.gameObject;
+            CreateText(fevRt, "Txt", "★ FEVER! +35% VÀNG ★", 19, new Color(1f, 0.96f, 0.42f), TextAlignmentOptions.Center, Vector2.zero, Vector2.one, outline: true);
+            _feverBanner.SetActive(false);
+
+            var swRt = CreateStyledPanel(p, "SweetSpotBadge", new Vector2(0.43f, 0.134f), new Vector2(0.65f, 0.162f), new Color(0.78f, 0.26f, 0.04f, 0.92f), new Color(1f, 0.80f, 0.20f, 1f));
+            _sweetSpotBadge = swRt.gameObject;
+            CreateText(swRt, "Txt", "NHIỆT NGỌT +35%", 13, new Color(1f, 0.94f, 0.35f), TextAlignmentOptions.Center, Vector2.zero, Vector2.one, outline: true);
+            _sweetSpotBadge.SetActive(false);
+
+            var introRt = CreateStyledPanel(p, "IntroBanner", new Vector2(0.08f, 0.775f), new Vector2(0.92f, 0.822f), new Color(0.06f, 0.16f, 0.34f, 0.94f), new Color(0.38f, 0.92f, 1f, 0.98f));
+            _introBanner = introRt.gameObject;
+            _introBannerText = CreateText(introRt, "Txt", "", 20, new Color(1f, 0.94f, 0.42f), TextAlignmentOptions.Center, new Vector2(0.03f, 0.06f), new Vector2(0.97f, 0.94f), outline: true);
+            _introBanner.SetActive(false);
+
+            var onbRt = CreateStyledPanel(p, "OnboardingBubble", new Vector2(0.07f, 0.205f), new Vector2(0.93f, 0.285f), new Color(0.06f, 0.16f, 0.36f, 0.96f), new Color(1f, 0.86f, 0.26f, 1f));
+            _onboardingPanel = onbRt.gameObject;
+            _onboardingText = CreateText(onbRt, "Txt", "", 20, Color.white, TextAlignmentOptions.Center, new Vector2(0.04f, 0.10f), new Vector2(0.84f, 0.90f), outline: true);
+            CreateGlossyButton(onbRt, "OnbOk", new Color(0.20f, 0.74f, 0.32f), new Vector2(0.85f, 0.18f), new Vector2(0.97f, 0.82f), () => GM.DismissOnboardingBubble(), out _, "OK", 19);
+            _onboardingPanel.SetActive(false);
         }
 
         private void BuildUpgradePanel()
         {
-            var p = CreateBox(_safeRoot, "UpgradeScreen", Vector2.zero, Vector2.one, new Color(0.02f, 0.06f, 0.14f, 0.88f));
+            var p = CreateBox(_safeRoot, "UpgradeScreen", Vector2.zero, Vector2.one, new Color(0.02f, 0.06f, 0.14f, 0.95f));
             _upgradePanel = p.gameObject;
 
             CreatePillLabel(p, "Title", "NÂNG CẤP GIỮA ĐỢT", 40, new Color(1f, 0.92f, 0.36f), new Vector2(0.10f, 0.80f), new Vector2(0.90f, 0.875f));
@@ -1019,29 +1205,39 @@ namespace Game2.Gameplay
                 _cardBg[i] = card;
 
                 var pillarPill = CreateStyledPanel(card.rectTransform, "Pillar", new Vector2(0.07f, 0.90f), new Vector2(0.93f, 0.975f), new Color(0.06f, 0.12f, 0.24f, 0.94f), new Color(0.42f, 0.82f, 1f, 0.90f));
-                _cardPillar[i] = CreateText(pillarPill, "PTxt", "NHÂN VẬT", 17, new Color(0.55f, 0.95f, 1f), TextAlignmentOptions.Center, Vector2.zero, Vector2.one, outline: true);
+                _cardPillar[i] = CreateText(pillarPill, "PTxt", "NHÂN VẬT", 16, new Color(0.55f, 0.95f, 1f), TextAlignmentOptions.Center, Vector2.zero, Vector2.one, outline: true);
 
-                _cardIcon[i] = CreateSpriteImage(card.rectTransform, "Icon", Catalog.Get("gun_main"), new Vector2(0.16f, 0.62f), new Vector2(0.84f, 0.885f), true);
-                _cardTitle[i] = CreateText(card.rectTransform, "Title", "Thẻ", 25, new Color(1f, 0.92f, 0.36f), TextAlignmentOptions.Center, new Vector2(0.06f, 0.485f), new Vector2(0.94f, 0.62f), outline: true);
-                _cardLevel[i] = CreateText(card.rectTransform, "Level", "Còn 2/2", 22, new Color(0.62f, 0.94f, 1f), TextAlignmentOptions.Center, new Vector2(0.06f, 0.415f), new Vector2(0.94f, 0.485f), outline: true);
-                _cardDesc[i] = CreateText(card.rectTransform, "Desc", "Mô tả tác dụng", 24, Color.white, TextAlignmentOptions.Center, new Vector2(0.07f, 0.245f), new Vector2(0.93f, 0.415f), outline: true);
+                _cardTagBadge[i] = CreateText(card.rectTransform, "TagBadge", "", 15, new Color(1f, 0.88f, 0.28f), TextAlignmentOptions.Center, new Vector2(0.08f, 0.84f), new Vector2(0.92f, 0.895f), outline: true);
+
+                _cardIcon[i] = CreateSpriteImage(card.rectTransform, "Icon", Catalog.Get("gun_main"), new Vector2(0.18f, 0.62f), new Vector2(0.82f, 0.84f), true);
+                _cardTitle[i] = CreateText(card.rectTransform, "Title", "Thẻ", 23, new Color(1f, 0.92f, 0.36f), TextAlignmentOptions.Center, new Vector2(0.06f, 0.495f), new Vector2(0.94f, 0.62f), outline: true);
+                _cardLevel[i] = CreateText(card.rectTransform, "Level", "Còn 2/2", 19, new Color(0.62f, 0.94f, 1f), TextAlignmentOptions.Center, new Vector2(0.06f, 0.435f), new Vector2(0.94f, 0.495f), outline: true);
+                _cardDesc[i] = CreateText(card.rectTransform, "Desc", "Mô tả tác dụng", 21, Color.white, TextAlignmentOptions.Center, new Vector2(0.07f, 0.295f), new Vector2(0.93f, 0.435f), outline: true);
                 _cardDesc[i].enableAutoSizing = true;
-                _cardDesc[i].fontSizeMin = 19;
-                _cardDesc[i].fontSizeMax = 24;
-                _cardPriceBadge[i] = CreateText(card.rectTransform, "Price", "Giá: 300 Vàng", 23, new Color(1f, 0.92f, 0.32f), TextAlignmentOptions.Center, new Vector2(0.06f, 0.175f), new Vector2(0.94f, 0.242f), outline: true);
+                _cardDesc[i].fontSizeMin = 15;
+                _cardDesc[i].fontSizeMax = 21;
+
+                var dsBg = CreateBox(card.rectTransform, "DownsideBg", new Vector2(0.06f, 0.235f), new Vector2(0.94f, 0.295f), new Color(0.55f, 0.06f, 0.06f, 0.95f));
+                _cardDownsideBg[i] = dsBg.gameObject;
+                _cardDownsideTxt[i] = CreateText(dsBg, "DownsideTxt", "", 14, new Color(1f, 0.88f, 0.88f), TextAlignmentOptions.Center, Vector2.zero, Vector2.one, outline: true);
+                _cardDownsideBg[i].SetActive(false);
+
+                _cardPriceBadge[i] = CreateText(card.rectTransform, "Price", "Giá: 300 Vàng", 21, new Color(1f, 0.92f, 0.32f), TextAlignmentOptions.Center, new Vector2(0.06f, 0.175f), new Vector2(0.94f, 0.232f), outline: true);
 
                 _cardBtn[i] = CreateGlossyButton(
                     card.rectTransform, "BuyBtn", new Color(0.20f, 0.78f, 0.32f),
                     new Vector2(0.08f, 0.045f), new Vector2(0.92f, 0.170f),
                     () => { if (idx < _currentOffers.Count) { if (GM.TryBuyBetweenWaveOffer(_currentOffers[idx])) RefreshCurrentView(); } },
-                    out _cardBtnTxt[i], "Mua", 24);
+                    out _cardBtnTxt[i], "Mua", 22);
             }
 
-            // Countdown + clear Start Next Wave button (never covered by cards)
-            var cdPill = CreateStyledPanel(p, "CountdownPill", new Vector2(0.20f, 0.165f), new Vector2(0.80f, 0.220f), new Color(0.06f, 0.13f, 0.25f, 0.94f), new Color(0.75f, 0.85f, 0.98f, 0.75f));
-            _upgradeCountdownText = CreateText(cdPill, "Countdown", "Tự động bắt đầu sau: 08s", 26, Color.white, TextAlignmentOptions.Center, Vector2.zero, Vector2.one, outline: true);
+            // Countdown + Reroll + clear Start Next Wave button
+            var cdPill = CreateStyledPanel(p, "CountdownPill", new Vector2(0.06f, 0.165f), new Vector2(0.56f, 0.222f), new Color(0.06f, 0.13f, 0.25f, 0.94f), new Color(0.75f, 0.85f, 0.98f, 0.75f));
+            _upgradeCountdownText = CreateText(cdPill, "Countdown", "Tự động bắt đầu sau: 08s", 22, Color.white, TextAlignmentOptions.Center, Vector2.zero, Vector2.one, outline: true);
 
-            CreateGlossyButton(p, "StartNextBtn", new Color(0.16f, 0.74f, 0.28f), new Vector2(0.16f, 0.055f), new Vector2(0.84f, 0.145f), () => GM.StartNextWaveEarly(), out _, $"▶  Bắt đầu đợt tiếp (+{GM.Config.earlyStartBonusGold} Vàng)", 29);
+            _rerollBtn = CreateGlossyButton(p, "RerollBtn", new Color(0.86f, 0.52f, 0.10f), new Vector2(0.59f, 0.162f), new Vector2(0.94f, 0.225f), () => { if (GM.TryRerollOffers()) RefreshCurrentView(); }, out _rerollBtnTxt, "Đổi thẻ (50 Vàng)", 21);
+
+            CreateGlossyButton(p, "StartNextBtn", new Color(0.16f, 0.74f, 0.28f), new Vector2(0.16f, 0.055f), new Vector2(0.84f, 0.145f), () => GM.StartNextWaveEarly(), out _, $"▶  Bắt đầu đợt tiếp (+{GM.Config.earlyStartBonusGold} Vàng)", 28);
         }
 
         private void BuildPausePanel()
@@ -1052,10 +1248,11 @@ namespace Game2.Gameplay
             var card = CreateStyledPanel(p, "Card", new Vector2(0.10f, 0.24f), new Vector2(0.90f, 0.76f), new Color(0.07f, 0.16f, 0.30f, 0.98f), new Color(0.95f, 0.78f, 0.28f, 1f));
             CreatePillLabel(card, "Title", "TẠM DỪNG", 44, new Color(1f, 0.92f, 0.42f), new Vector2(0.14f, 0.82f), new Vector2(0.86f, 0.945f));
 
-            CreateGlossyButton(card, "Resume", new Color(0.16f, 0.74f, 0.30f), new Vector2(0.13f, 0.61f), new Vector2(0.87f, 0.755f), () => GM.TogglePause(), out _, "▶  Tiếp tục", 34);
-            CreateGlossyButton(card, "Restart", new Color(0.16f, 0.54f, 0.92f), new Vector2(0.13f, 0.43f), new Vector2(0.87f, 0.575f), () => GM.StartNewBattle(), out _, "Chơi lại", 32);
-            CreateGlossyButton(card, "Settings", new Color(0.88f, 0.56f, 0.12f), new Vector2(0.13f, 0.25f), new Vector2(0.87f, 0.395f), () => GM.OpenSettings(), out _, "Cài đặt", 32);
-            CreateGlossyButton(card, "Exit", new Color(0.86f, 0.20f, 0.18f), new Vector2(0.13f, 0.06f), new Vector2(0.87f, 0.205f), () => GM.ShowLobbyDemoStand(), out _, "Thoát về sảnh", 32);
+            CreateGlossyButton(card, "Resume", new Color(0.16f, 0.74f, 0.30f), new Vector2(0.13f, 0.64f), new Vector2(0.87f, 0.77f), () => GM.TogglePause(), out _, "▶  Tiếp tục", 32);
+            CreateGlossyButton(card, "Restart", new Color(0.16f, 0.54f, 0.92f), new Vector2(0.13f, 0.49f), new Vector2(0.87f, 0.61f), () => GM.StartNewBattle(), out _, "Chơi lại", 30);
+            CreateGlossyButton(card, "Calibrate", new Color(0.18f, 0.68f, 0.78f), new Vector2(0.13f, 0.34f), new Vector2(0.87f, 0.46f), () => GM.OpenCalibration(), out _, "Hiệu chỉnh nhịp", 28);
+            CreateGlossyButton(card, "Settings", new Color(0.88f, 0.56f, 0.12f), new Vector2(0.13f, 0.19f), new Vector2(0.87f, 0.31f), () => GM.OpenSettings(), out _, "Cài đặt", 30);
+            CreateGlossyButton(card, "Exit", new Color(0.86f, 0.20f, 0.18f), new Vector2(0.13f, 0.04f), new Vector2(0.87f, 0.16f), () => GM.ShowLobbyDemoStand(), out _, "Thoát về sảnh", 30);
         }
 
         private void BuildSettingsPanel()
@@ -1093,14 +1290,94 @@ namespace Game2.Gameplay
             _offsetSlider = slGo.GetComponent<Slider>();
             _offsetSlider.targetGraphic = handle.GetComponent<Image>();
             _offsetSlider.handleRect = handle;
-            _offsetSlider.minValue = -100;
-            _offsetSlider.maxValue = 100;
+            _offsetSlider.minValue = -200;
+            _offsetSlider.maxValue = 200;
             _offsetSlider.wholeNumbers = true;
-            _offsetSlider.onValueChanged.AddListener(v => { GM.Save.rhythmOffsetMs = Mathf.RoundToInt(v); _offsetValueText.text = $"Độ trễ nhịp: {GM.Save.rhythmOffsetMs}ms"; });
+            _offsetSlider.onValueChanged.AddListener(v => { GM.Save.inputOffsetMs = RhythmCalibrationMath.ClampStep5(Mathf.RoundToInt(v)); GM.Save.rhythmOffsetMs = GM.Save.inputOffsetMs; _offsetValueText.text = $"Độ trễ chạm: {GM.Save.inputOffsetMs}ms"; });
             slBg.name = "Bg";
-            CreateGlossyButton(card, "OffPlus", new Color(0.26f, 0.42f, 0.64f), new Vector2(0.80f, 0.165f), new Vector2(0.93f, 0.245f), () => { _offsetSlider.value = Mathf.Clamp(_offsetSlider.value + 10, -100, 100); }, out _, "+10", 24);
+            CreateGlossyButton(card, "OffPlus", new Color(0.26f, 0.42f, 0.64f), new Vector2(0.80f, 0.165f), new Vector2(0.93f, 0.245f), () => { _offsetSlider.value = Mathf.Clamp(_offsetSlider.value + 5, -200, 200); }, out _, "+5", 22);
 
-            CreateGlossyButton(card, "CloseBtn", new Color(0.18f, 0.74f, 0.32f), new Vector2(0.22f, 0.045f), new Vector2(0.78f, 0.135f), () => GM.CloseSettings(), out _, "Lưu & Đóng", 30);
+            _reduceFxBtn = CreateGlossyButton(card, "BtnReduceFx", new Color(0.28f, 0.38f, 0.52f), new Vector2(0.08f, 0.255f), new Vector2(0.46f, 0.330f), () => { GM.Save.reduceMotionParticles = !GM.Save.reduceMotionParticles; GM.ApplySettingsToRuntime(); SyncSettingsUI(); }, out _reduceFxTxt, "Giảm rung: TẮT", 20);
+            _langBtn = CreateGlossyButton(card, "BtnLang", new Color(0.20f, 0.52f, 0.84f), new Vector2(0.54f, 0.255f), new Vector2(0.92f, 0.330f), () => { GM.Save.languageCode = GM.Save.languageCode == "vi" ? "en" : "vi"; GM.ApplySettingsToRuntime(); SyncSettingsUI(); }, out _langTxt, "Ngôn ngữ: VI", 20);
+
+            CreateGlossyButton(card, "OpenCalBtn", new Color(0.18f, 0.68f, 0.78f), new Vector2(0.08f, 0.045f), new Vector2(0.48f, 0.135f), () => GM.OpenCalibration(), out _, "Hiệu chỉnh nhịp", 24);
+            CreateGlossyButton(card, "CloseBtn", new Color(0.18f, 0.74f, 0.32f), new Vector2(0.52f, 0.045f), new Vector2(0.92f, 0.135f), () => GM.CloseSettings(), out _, "Lưu & Đóng", 26);
+        }
+
+        private void BuildCalibrationPanel()
+        {
+            var p = CreateBox(_safeRoot, "CalibrationScreen", Vector2.zero, Vector2.one, new Color(0.01f, 0.04f, 0.10f, 0.92f));
+            _calibrationPanel = p.gameObject;
+
+            var card = CreateStyledPanel(p, "Card", new Vector2(0.06f, 0.16f), new Vector2(0.94f, 0.84f), new Color(0.06f, 0.15f, 0.30f, 0.98f), new Color(0.38f, 0.90f, 1f, 1f));
+            CreatePillLabel(card, "Title", "HIỆU CHỈNH ĐỘ TRỄ", 34, new Color(1f, 0.92f, 0.42f), new Vector2(0.10f, 0.87f), new Vector2(0.84f, 0.96f));
+            CreateSpriteButton(card, "CloseX", Catalog.Get("ui_btn_close"), new Vector2(0.86f, 0.87f), new Vector2(0.97f, 0.96f), () => GM.CloseCalibration());
+
+            // Live beat ring test pad
+            var ringArea = CreateStyledPanel(card, "RingArea", new Vector2(0.18f, 0.56f), new Vector2(0.82f, 0.83f), new Color(0.03f, 0.09f, 0.18f, 0.96f), new Color(1f, 0.86f, 0.24f, 0.90f));
+            var ringBtn = ringArea.gameObject.AddComponent<Button>(); ringBtn.targetGraphic = ringArea.GetComponent<Image>();
+            ringBtn.onClick.AddListener(() => GM.RegisterCalibrationTap());
+            _calTestRing = CreateSpriteImage(ringArea, "TestRing", Catalog.Get("fx_rhythm_ring"), new Vector2(0.28f, 0.10f), new Vector2(0.72f, 0.90f), true);
+            _calTestRing.raycastTarget = false;
+            _calStatusText = CreateText(card, "CalStatus", "Tổng độ trễ: 0ms", 23, new Color(0.55f, 0.96f, 1f), TextAlignmentOptions.Center, new Vector2(0.08f, 0.495f), new Vector2(0.92f, 0.55f), outline: true);
+
+            CreateGlossyButton(card, "AutoCalBtn", new Color(0.92f, 0.56f, 0.10f), new Vector2(0.18f, 0.41f), new Vector2(0.82f, 0.485f), () => GM.StartAutoCalibration(), out _, "Tự đo 8 phách (Lấy trung vị)", 23);
+
+            // Audio Offset (-200..+200 step 5)
+            _calAudioText = CreateText(card, "AudioOffLbl", "Độ trễ âm thanh: 0ms", 22, new Color(1f, 0.92f, 0.36f), TextAlignmentOptions.Center, new Vector2(0.08f, 0.34f), new Vector2(0.92f, 0.395f), outline: true);
+            CreateGlossyButton(card, "AudM5", new Color(0.24f, 0.42f, 0.64f), new Vector2(0.06f, 0.275f), new Vector2(0.19f, 0.335f), () => { GM.Save.audioOffsetMs = RhythmCalibrationMath.ClampStep5(GM.Save.audioOffsetMs - 5); SyncCalibrationUI(); }, out _, "-5", 22);
+            _calAudioSlider = CreateOffsetSlider(card, "AudioSlider", new Vector2(0.21f, 0.28f), new Vector2(0.79f, 0.33f), v => { GM.Save.audioOffsetMs = RhythmCalibrationMath.ClampStep5(Mathf.RoundToInt(v)); _calAudioText.text = $"Độ trễ âm thanh: {GM.Save.audioOffsetMs}ms"; });
+            CreateGlossyButton(card, "AudP5", new Color(0.24f, 0.42f, 0.64f), new Vector2(0.81f, 0.275f), new Vector2(0.94f, 0.335f), () => { GM.Save.audioOffsetMs = RhythmCalibrationMath.ClampStep5(GM.Save.audioOffsetMs + 5); SyncCalibrationUI(); }, out _, "+5", 22);
+
+            // Input Offset (-200..+200 step 5)
+            _calInputText = CreateText(card, "InputOffLbl", "Độ trễ chạm: 0ms", 22, new Color(0.45f, 0.96f, 1f), TextAlignmentOptions.Center, new Vector2(0.08f, 0.205f), new Vector2(0.92f, 0.26f), outline: true);
+            CreateGlossyButton(card, "InpM5", new Color(0.24f, 0.42f, 0.64f), new Vector2(0.06f, 0.14f), new Vector2(0.19f, 0.20f), () => { GM.Save.inputOffsetMs = RhythmCalibrationMath.ClampStep5(GM.Save.inputOffsetMs - 5); SyncCalibrationUI(); }, out _, "-5", 22);
+            _calInputSlider = CreateOffsetSlider(card, "InputSlider", new Vector2(0.21f, 0.145f), new Vector2(0.79f, 0.195f), v => { GM.Save.inputOffsetMs = RhythmCalibrationMath.ClampStep5(Mathf.RoundToInt(v)); _calInputText.text = $"Độ trễ chạm: {GM.Save.inputOffsetMs}ms"; });
+            CreateGlossyButton(card, "InpP5", new Color(0.24f, 0.42f, 0.64f), new Vector2(0.81f, 0.14f), new Vector2(0.94f, 0.20f), () => { GM.Save.inputOffsetMs = RhythmCalibrationMath.ClampStep5(GM.Save.inputOffsetMs + 5); SyncCalibrationUI(); }, out _, "+5", 22);
+
+            CreateGlossyButton(card, "CalSaveBtn", new Color(0.18f, 0.74f, 0.32f), new Vector2(0.22f, 0.038f), new Vector2(0.78f, 0.115f), () => GM.CloseCalibration(), out _, "Lưu & Đóng", 28);
+        }
+
+        private static Slider CreateOffsetSlider(Transform parent, string name, Vector2 min, Vector2 max, Action<float> onChanged)
+        {
+            var slGo = new GameObject(name, typeof(RectTransform), typeof(Slider));
+            slGo.transform.SetParent(parent, false);
+            var slRt = slGo.GetComponent<RectTransform>();
+            SetAnchors(slRt, min, max);
+            CreateStyledPanel(slRt, "Bg", new Vector2(0, 0.28f), new Vector2(1, 0.72f), new Color(0.14f, 0.22f, 0.36f), new Color(0.65f, 0.78f, 0.95f, 0.85f));
+            var handle = CreateStyledPanel(slRt, "Handle", new Vector2(0.5f, 0.0f), new Vector2(0.5f, 1.0f), new Color(1f, 0.84f, 0.22f), new Color(0.32f, 0.20f, 0.04f, 1f));
+            handle.sizeDelta = new Vector2(40f, 0f);
+            var sl = slGo.GetComponent<Slider>();
+            sl.targetGraphic = handle.GetComponent<Image>();
+            sl.handleRect = handle;
+            sl.minValue = -200;
+            sl.maxValue = 200;
+            sl.wholeNumbers = true;
+            sl.onValueChanged.AddListener(v => onChanged?.Invoke(v));
+            return sl;
+        }
+
+        private void SyncCalibrationUI()
+        {
+            if (GM == null) return;
+            if (_calAudioSlider != null) _calAudioSlider.value = GM.Save.audioOffsetMs;
+            if (_calInputSlider != null) _calInputSlider.value = GM.Save.inputOffsetMs;
+            if (_calAudioText != null) _calAudioText.text = $"Độ trễ âm thanh: {GM.Save.audioOffsetMs}ms";
+            if (_calInputText != null) _calInputText.text = $"Độ trễ chạm: {GM.Save.inputOffsetMs}ms";
+        }
+
+        private static void AttachPointerHandlers(GameObject go, Action onDown, Action onUp)
+        {
+            var trig = go.GetComponent<UnityEngine.EventSystems.EventTrigger>();
+            if (trig == null) trig = go.AddComponent<UnityEngine.EventSystems.EventTrigger>();
+
+            var down = new UnityEngine.EventSystems.EventTrigger.Entry { eventID = UnityEngine.EventSystems.EventTriggerType.PointerDown };
+            down.callback.AddListener(_ => onDown?.Invoke());
+            trig.triggers.Add(down);
+
+            var up = new UnityEngine.EventSystems.EventTrigger.Entry { eventID = UnityEngine.EventSystems.EventTriggerType.PointerUp };
+            up.callback.AddListener(_ => onUp?.Invoke());
+            trig.triggers.Add(up);
         }
 
         private void SyncSettingsUI()
@@ -1109,8 +1386,10 @@ namespace Game2.Gameplay
             SetTogglePill(_musicToggleBtn, _musicToggleTxt, GM.Save.music);
             SetTogglePill(_sfxToggleBtn, _sfxToggleTxt, GM.Save.sfx);
             SetTogglePill(_vibToggleBtn, _vibToggleTxt, GM.Save.vibration);
-            _offsetSlider.value = GM.Save.rhythmOffsetMs;
-            _offsetValueText.text = $"Độ trễ nhịp: {GM.Save.rhythmOffsetMs}ms";
+            _offsetSlider.value = GM.Save.inputOffsetMs;
+            _offsetValueText.text = $"Độ trễ chạm: {GM.Save.inputOffsetMs}ms";
+            if (_reduceFxTxt != null) _reduceFxTxt.text = GM.Save.reduceMotionParticles ? "Giảm rung: BẬT" : "Giảm rung: TẮT";
+            if (_langTxt != null) _langTxt.text = $"Ngôn ngữ: {GM.Save.languageCode.ToUpperInvariant()}";
             _qualLowBtn.image.color = GM.Save.quality == 0 ? new Color(0.20f, 0.74f, 0.32f) : new Color(0.28f, 0.38f, 0.52f);
             _qualHighBtn.image.color = GM.Save.quality == 1 ? new Color(0.20f, 0.74f, 0.32f) : new Color(0.28f, 0.38f, 0.52f);
         }
@@ -1193,13 +1472,16 @@ namespace Game2.Gameplay
             CreateText(tipBox, "TipTxt", "Mẹo: Nâng cấp Súng/Tháp hoặc canh chuẩn nhịp Great!", 21, new Color(1f, 0.90f, 0.60f), TextAlignmentOptions.Center, new Vector2(0.04f, 0.06f), new Vector2(0.96f, 0.94f), outline: true);
             _resultDefeatTipBox.SetActive(false);
 
-            var defUpg = CreateGlossyButton(card, "DefeatUpgrade", new Color(0.94f, 0.56f, 0.12f), new Vector2(0.12f, 0.155f), new Vector2(0.88f, 0.238f), () => GM.SetScreen(GameScreenState.Character), out _, "Nâng cấp Súng & Tháp", 27);
+            var defUpg = CreateGlossyButton(card, "DefeatUpgrade", new Color(0.94f, 0.56f, 0.12f), new Vector2(0.12f, 0.172f), new Vector2(0.88f, 0.244f), () => GM.SetScreen(GameScreenState.Character), out _, "Nâng cấp Súng & Tháp", 26);
             _defeatUpgradeBtnGo = defUpg.gameObject;
             _defeatUpgradeBtnGo.SetActive(false);
 
-            // Balanced bottom action buttons
-            CreateGlossyButton(card, "Retry", new Color(0.18f, 0.74f, 0.30f), new Vector2(0.06f, 0.042f), new Vector2(0.48f, 0.132f), () => GM.StartNewBattle(), out _, "Chơi lại", 30);
-            CreateGlossyButton(card, "Lobby", new Color(0.20f, 0.52f, 0.90f), new Vector2(0.52f, 0.042f), new Vector2(0.94f, 0.132f), () => GM.ShowLobbyDemoStand(), out _, "Về sảnh", 30);
+            // Balanced bottom action buttons + Challenge code & 9:16 Record Card export
+            _resultChallengeCodeTxt = CreateText(card, "ChallengeCodeTxt", "", 15, new Color(0.55f, 0.96f, 1f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.128f), new Vector2(0.64f, 0.164f), outline: true);
+            CreateGlossyButton(card, "ExportCardBtn", new Color(0.52f, 0.34f, 0.88f), new Vector2(0.66f, 0.128f), new Vector2(0.95f, 0.165f), () => { string outP = System.IO.Path.Combine(Application.persistentDataPath, "record_card_9x16.png"); GM.ExportRecordCardPng(outP); ShowToast("Đã xuất thẻ kỷ lục 9:16!"); }, out _, "Xuất thẻ 9:16", 17);
+
+            CreateGlossyButton(card, "Retry", new Color(0.18f, 0.74f, 0.30f), new Vector2(0.06f, 0.036f), new Vector2(0.48f, 0.114f), () => GM.StartNewBattle(), out _, "Chơi lại", 29);
+            CreateGlossyButton(card, "Lobby", new Color(0.20f, 0.52f, 0.90f), new Vector2(0.52f, 0.036f), new Vector2(0.94f, 0.114f), () => GM.ShowLobbyDemoStand(), out _, "Về sảnh", 29);
         }
 
         private static void CreateStatChip(Transform parent, string name, string label, string val, Vector2 min, Vector2 max, Color accent, out TMP_Text valText)

@@ -29,9 +29,21 @@ namespace Game2.Gameplay
         }
 
         private Transform _root;
-        private SpriteRenderer _skySr, _mountainSr, _courtyardSr, _courtyardExtSr, _wallSr, _wallDangerSr, _heroSr;
+        private SpriteRenderer _skySr, _mountainSr, _courtyardSr, _courtyardExtSr, _wallSr, _wallDangerSr, _wallCrackSr, _heroSr;
+        private SpriteRenderer _ultDarkenSr;
+        private SpriteRenderer _sweetGlowSr;
+        private SpriteRenderer _priorityReticleSr;
+        private float _priorityReticleTimer;
+        private Vector3 _priorityReticlePos;
+        private Sprite[] _wallCrackSprites = new Sprite[3];
         private SpriteRenderer _judgmentPopupSr;
+        private TMPro.TextMeshPro _judgmentShapeTmp;
         private TMPro.TextMeshPro _chainDeltaTmp;
+        private TMPro.TextMeshPro _specialBeatTmp;
+        private BeatNoteKind _currentBeatNote = BeatNoteKind.Normal;
+        private bool _isFeverVisual;
+        private bool _isSweetSpotVisual;
+        private bool _reduceMotionParticles;
         private float _chainDeltaTimer;
         private float _wallDangerTimer;
         private Vector3 _lastRingPos = new Vector3(0f, -2.6f, 0f);
@@ -40,8 +52,15 @@ namespace Game2.Gameplay
         private float _heroShootPoseTimer;
         private float _heroUltPoseTimer;
         private float _shakeTimer;
+        private Vector3 _rootShakeOffset;
         private Vector3 _camBasePos;
         private Camera _cam;
+
+        public bool ReduceMotionParticles
+        {
+            get => _reduceMotionParticles;
+            set => _reduceMotionParticles = value;
+        }
 
         // Multi-layer world Rhythm Ring (always visible during active Battle!)
         private Transform _rhythmRingRoot;
@@ -69,6 +88,8 @@ namespace Game2.Gameplay
         private Sprite _wallDamagedSprite;
         private Sprite _towerMachineSprite;
         private Sprite _towerCannonSprite;
+        private Sprite _towerIceSprite;
+        private Sprite _towerLightningSprite;
 
         private readonly List<EnemyUnit> _enemyPool = new List<EnemyUnit>();
         private readonly List<EnemyUnit> _activeEnemiesCache = new List<EnemyUnit>(32);
@@ -131,6 +152,10 @@ namespace Game2.Gameplay
             _wallDamagedSprite = catalog.Get("wall_damaged");
             _towerMachineSprite = catalog.Get("tower_machine");
             _towerCannonSprite = catalog.Get("tower_cannon");
+            _towerIceSprite = catalog.Get("tower_ice") ?? catalog.Get("tower_ice_locked");
+            _towerLightningSprite = catalog.Get("tower_lightning") ?? catalog.Get("tower_lightning_locked");
+            for (int i = 0; i < 3; i++)
+                _wallCrackSprites[i] = CreateWallCrackSprite(256, 128, i + 1);
 
             BuildEnvironment();
             BuildHeroAndTowers();
@@ -174,6 +199,15 @@ namespace Game2.Gameplay
             _wallDangerSr = CreateLayer("WallDangerFlash", _whitePixelSprite, new Vector3(0f, 3.15f, 0f), new Vector3(9.35f, 0.70f, 1f), 11);
             _wallDangerSr.color = new Color(1f, 0.18f, 0.12f, 0f);
 
+            // 3-stage procedural wall crack overlay (HP <75%, <45%, <20%) — wall stays completely sealed!
+            _wallCrackSr = CreateLayer("WallCrackOverlay", _wallCrackSprites[0], new Vector3(0f, 2.52f, 0f), new Vector3(8.9f, 3.8f, 1f), -9);
+            _wallCrackSr.enabled = false;
+
+            // Local darken vignette for Ultimate & True Ultimate impact (below rhythm ring & UI!)
+            _ultDarkenSr = CreateLayer("UltLocalDarken", _whitePixelSprite, new Vector3(0f, -0.5f, 0f), new Vector3(14f, 24f, 1f), 30);
+            _ultDarkenSr.color = new Color(0.02f, 0.04f, 0.10f, 0f);
+            _ultDarkenSr.enabled = false;
+
             // Soft shadow gradient grounding wall onto courtyard stone
             var seam = CreateLayer("WallShadowGrad", _wallShadowGradSprite, new Vector3(0f, 0.50f, 0f), new Vector3(10.6f, 0.85f, 1f), -12);
             seam.color = new Color(0.06f, 0.10f, 0.16f, 0.72f);
@@ -204,13 +238,51 @@ namespace Game2.Gameplay
             var heroShadow = CreateLayer("HeroShadow", _circleSprite, new Vector3(0f, 3.52f, 0f), new Vector3(1.38f, 0.38f, 1f), 14);
             heroShadow.color = new Color(0f, 0f, 0f, 0.48f);
 
-            // Judgment sprite popup anchored above active rhythm ring
+            // Sweet-spot barrel glow behind hero weapon (visible at Heat 70-95%)
+            _sweetGlowSr = CreateLayer("HeroSweetSpotGlow", _circleSprite, new Vector3(0.32f, 3.82f, 0f), new Vector3(1.25f, 1.25f, 1f), 16);
+            _sweetGlowSr.color = new Color(1f, 0.48f, 0.10f, 0f);
+            _sweetGlowSr.enabled = false;
+
+            // Brief golden reticle when Great locks priority target
+            _priorityReticleSr = CreateLayer("PriorityLockReticle", _ringThickSprite, Vector3.zero, Vector3.one * 1.15f, 49);
+            _priorityReticleSr.color = new Color(1f, 0.90f, 0.20f, 0f);
+            _priorityReticleSr.enabled = false;
+
+            // Judgment sprite popup PINNED at one position above rhythm ring (max 0.25s lifetime!)
             var judgeGo = new GameObject("JudgmentPopup");
             judgeGo.transform.SetParent(_root, false);
             judgeGo.transform.position = new Vector3(0f, 0f, 0f);
             _judgmentPopupSr = judgeGo.AddComponent<SpriteRenderer>();
             _judgmentPopupSr.sortingOrder = 60;
             _judgmentPopupSr.enabled = false;
+
+            // Accessibility shape marker next to judgment text (Star / Circle / X)
+            var shapeGo = new GameObject("JudgmentShapeBadge");
+            shapeGo.transform.SetParent(_root, false);
+            _judgmentShapeTmp = shapeGo.AddComponent<TMPro.TextMeshPro>();
+            VietnameseFontHelper.ApplyTo(_judgmentShapeTmp);
+            _judgmentShapeTmp.fontSize = 4.6f;
+            _judgmentShapeTmp.fontStyle = TMPro.FontStyles.Bold;
+            _judgmentShapeTmp.alignment = TMPro.TextAlignmentOptions.Center;
+            _judgmentShapeTmp.outlineWidth = 0.28f;
+            _judgmentShapeTmp.outlineColor = Color.black;
+            _judgmentShapeTmp.sortingOrder = 62;
+            _judgmentShapeTmp.rectTransform.sizeDelta = new Vector2(1.4f, 1.0f);
+            shapeGo.SetActive(false);
+
+            // Special beat label (CẤM / GIỮ-THẢ / PHẢN ĐÒN / PHÁCH VÀNG)
+            var sbGo = new GameObject("SpecialBeatLabel");
+            sbGo.transform.SetParent(_root, false);
+            _specialBeatTmp = sbGo.AddComponent<TMPro.TextMeshPro>();
+            VietnameseFontHelper.ApplyTo(_specialBeatTmp);
+            _specialBeatTmp.fontSize = 3.2f;
+            _specialBeatTmp.fontStyle = TMPro.FontStyles.Bold;
+            _specialBeatTmp.alignment = TMPro.TextAlignmentOptions.Center;
+            _specialBeatTmp.outlineWidth = 0.28f;
+            _specialBeatTmp.outlineColor = Color.black;
+            _specialBeatTmp.sortingOrder = 63;
+            _specialBeatTmp.rectTransform.sizeDelta = new Vector2(4.2f, 0.8f);
+            sbGo.SetActive(false);
 
             // Chain delta world callout (+2 / +1 / -3 CHUỖI) offset neatly below-right of judgment popup
             var cdGo = new GameObject("ChainDeltaCallout");
@@ -254,6 +326,16 @@ namespace Game2.Gameplay
                 mSr.sortingOrder = 22;
                 mSr.enabled = false;
 
+                var webGo = new GameObject("WebOverlay");
+                webGo.transform.SetParent(go.transform, false);
+                webGo.transform.localPosition = new Vector3(0f, 0.35f, 0f);
+                webGo.transform.localScale = Vector3.one * 0.95f;
+                var webSr = webGo.AddComponent<SpriteRenderer>();
+                webSr.sprite = _ringThickSprite;
+                webSr.color = new Color(0.92f, 0.94f, 0.98f, 0.92f);
+                webSr.sortingOrder = 23;
+                webSr.enabled = false;
+
                 Towers[i] = new TowerSlotView
                 {
                     SlotIndex = i,
@@ -263,7 +345,8 @@ namespace Game2.Gameplay
                     Go = go,
                     Sr = sr,
                     Muzzle = mSr,
-                    Pedestal = pedSr
+                    Pedestal = pedSr,
+                    WebOverlay = webSr
                 };
             }
         }
@@ -403,6 +486,50 @@ namespace Game2.Gameplay
                 shield.color = new Color(0.35f, 0.85f, 1f, 0.62f);
                 shield.sortingOrder = 7;
                 shield.enabled = false;
+
+                var freezeOv = new GameObject("FreezeOverlay").AddComponent<SpriteRenderer>();
+                freezeOv.transform.SetParent(go.transform, false);
+                freezeOv.transform.localPosition = new Vector3(0f, 0.58f, 0f);
+                freezeOv.transform.localScale = Vector3.one * 0.42f;
+                freezeOv.sprite = Catalog.Get("fx_ice");
+                freezeOv.color = new Color(0.55f, 0.94f, 1f, 0.88f);
+                freezeOv.sortingOrder = 8;
+                freezeOv.enabled = false;
+
+                var eliteRim = new GameObject("EliteRim").AddComponent<SpriteRenderer>();
+                eliteRim.transform.SetParent(go.transform, false);
+                eliteRim.transform.localPosition = new Vector3(0f, 0.14f, 0f);
+                eliteRim.transform.localScale = new Vector3(1.65f, 0.55f, 1f);
+                eliteRim.sprite = _ringThickSprite;
+                eliteRim.color = new Color(1f, 0.84f, 0.16f, 0.92f);
+                eliteRim.sortingOrder = 2;
+                eliteRim.enabled = false;
+
+                var crownGo = new GameObject("CrownBadge");
+                crownGo.transform.SetParent(go.transform, false);
+                crownGo.transform.localPosition = new Vector3(0f, 2.02f, 0f);
+                var crownSr = crownGo.AddComponent<SpriteRenderer>();
+                crownSr.sprite = _starSprite;
+                crownSr.color = new Color(1f, 0.86f, 0.14f, 1f);
+                crownGo.transform.localScale = Vector3.one * 0.48f;
+                crownSr.sortingOrder = 28;
+                crownSr.enabled = false;
+
+                var specGo = new GameObject("SpecialBadge");
+                specGo.transform.SetParent(go.transform, false);
+                specGo.transform.localPosition = new Vector3(0f, 1.98f, 0f);
+                var specTmp = specGo.AddComponent<TMPro.TextMeshPro>();
+                VietnameseFontHelper.ApplyTo(specTmp);
+                specTmp.text = "";
+                specTmp.fontSize = 4.0f;
+                specTmp.fontStyle = TMPro.FontStyles.Bold;
+                specTmp.color = new Color(1f, 0.92f, 0.28f, 1f);
+                specTmp.outlineWidth = 0.28f;
+                specTmp.outlineColor = Color.black;
+                specTmp.alignment = TMPro.TextAlignmentOptions.Center;
+                specTmp.sortingOrder = 29;
+                specTmp.rectTransform.sizeDelta = new Vector2(2.6f, 0.7f);
+                specGo.SetActive(false);
 
                 var telegraph = new GameObject("TelegraphHalo").AddComponent<SpriteRenderer>();
                 telegraph.transform.SetParent(go.transform, false);
@@ -568,6 +695,10 @@ namespace Game2.Gameplay
                     CoreGlow = coreGlow,
                     CorePinpoint = corePin,
                     ShieldOverlay = shield,
+                    FreezeOverlay = freezeOv,
+                    EliteRim = eliteRim,
+                    CrownBadge = crownSr,
+                    SpecialBadgeTmp = specTmp,
                     WeakpointOverlay = weak,
                     TelegraphHalo = telegraph,
                     ClimbWarningBg = warnBg,
@@ -652,6 +783,15 @@ namespace Game2.Gameplay
             _wallSr.color = r < 0.35f
                 ? new Color(0.86f, 0.66f, 0.62f, 1f)
                 : (r < 0.60f ? new Color(0.92f, 0.86f, 0.82f, 1f) : Color.white);
+
+            // 3-stage procedural wall cracks (<75%, <45%, <20%)
+            if (_wallCrackSr != null)
+            {
+                if (r < 0.20f) { _wallCrackSr.enabled = true; _wallCrackSr.sprite = _wallCrackSprites[2]; _wallCrackSr.color = new Color(0.10f, 0.08f, 0.08f, 0.92f); }
+                else if (r < 0.45f) { _wallCrackSr.enabled = true; _wallCrackSr.sprite = _wallCrackSprites[1]; _wallCrackSr.color = new Color(0.12f, 0.10f, 0.10f, 0.80f); }
+                else if (r < 0.75f) { _wallCrackSr.enabled = true; _wallCrackSr.sprite = _wallCrackSprites[0]; _wallCrackSr.color = new Color(0.14f, 0.12f, 0.12f, 0.62f); }
+                else { _wallCrackSr.enabled = false; }
+            }
         }
 
         public void SetTower(int slotIndex, TowerKind kind, int level)
@@ -661,6 +801,9 @@ namespace Game2.Gameplay
             t.Kind = kind;
             t.Level = level;
             t.FireTimer = 0.25f;
+            t.Webbed = false;
+            t.WebHitsLeft = 0;
+            if (t.WebOverlay != null) t.WebOverlay.enabled = false;
 
             if (kind == TowerKind.None || level <= 0)
             {
@@ -671,11 +814,52 @@ namespace Game2.Gameplay
             }
 
             t.Sr.enabled = true;
-            t.Sr.sprite = kind == TowerKind.MachineGun ? _towerMachineSprite : _towerCannonSprite;
-            float sc = (kind == TowerKind.MachineGun ? 0.56f : 0.54f) + level * 0.045f;
+            t.Sr.sprite = kind switch
+            {
+                TowerKind.MachineGun => _towerMachineSprite,
+                TowerKind.Cannon => _towerCannonSprite,
+                TowerKind.Ice => _towerIceSprite,
+                TowerKind.Lightning => _towerLightningSprite,
+                _ => _towerCannonSprite
+            };
+            float baseSc = (kind == TowerKind.Ice || kind == TowerKind.Lightning) ? 0.39f : (kind == TowerKind.MachineGun ? 0.56f : 0.54f);
+            float sc = baseSc + level * 0.038f;
             t.Go.transform.localScale = Vector3.one * sc;
             t.Sr.color = level >= 3 ? new Color(1f, 0.96f, 0.8f) : Color.white;
             if (t.Pedestal != null) t.Pedestal.color = new Color(0.24f, 0.34f, 0.46f, 0.82f);
+        }
+
+        public void SetRhythmVisualState(BeatNoteKind noteKind, bool fever, bool sweetSpot)
+        {
+            _currentBeatNote = noteKind;
+            _isFeverVisual = fever;
+            _isSweetSpotVisual = sweetSpot;
+        }
+
+        public void ShowPriorityLockReticle(EnemyUnit target)
+        {
+            if (target == null || !target.Active || _priorityReticleSr == null) return;
+            _priorityReticlePos = target.Go.transform.position + Vector3.up * 0.65f;
+            _priorityReticleTimer = 0.24f;
+            _priorityReticleSr.enabled = true;
+            _priorityReticleSr.transform.position = _priorityReticlePos;
+            _priorityReticleSr.color = new Color(1f, 0.90f, 0.22f, 0.96f);
+        }
+
+        public void SpawnWallStoneDust(Vector3 pos)
+        {
+            int count = _reduceMotionParticles ? 2 : 5;
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 vel = new Vector3(UnityEngine.Random.Range(-1.4f, 1.4f), UnityEngine.Random.Range(-1.2f, 0.4f), 0f);
+                SpawnParticle(_solidDiscSprite, pos, vel, UnityEngine.Random.Range(0.28f, 0.46f), Vector3.one * 0.16f, Vector3.one * 0.05f, new Color(0.68f, 0.66f, 0.60f, 0.88f), new Color(0.45f, 0.44f, 0.40f, 0f), 26, 2.2f);
+            }
+        }
+
+        public void SpawnHeatVentBlast()
+        {
+            Vector3 p = new Vector3(0f, WallFootY + 0.6f, 0f);
+            SpawnLayeredBlast(p, 1.55f, new Color(1f, 0.62f, 0.18f), new Color(1f, 0.34f, 0.10f), 10, 4);
         }
 
         public void ClearAllDynamicEntities()
@@ -707,9 +891,14 @@ namespace Game2.Gameplay
         {
             _judgmentPopupTimer = 0f;
             _chainDeltaTimer = 0f;
+            _priorityReticleTimer = 0f;
             if (_judgmentPopupSr != null) _judgmentPopupSr.enabled = false;
+            if (_judgmentShapeTmp != null) _judgmentShapeTmp.gameObject.SetActive(false);
+            if (_specialBeatTmp != null) _specialBeatTmp.gameObject.SetActive(false);
+            if (_priorityReticleSr != null) _priorityReticleSr.enabled = false;
             if (_chainDeltaTmp != null) _chainDeltaTmp.gameObject.SetActive(false);
             if (_overheatWorldRoot != null) _overheatWorldRoot.SetActive(false);
+            if (_ultDarkenSr != null) { _ultDarkenSr.enabled = false; _ultDarkenSr.color = new Color(0.02f, 0.04f, 0.10f, 0f); }
             for (int i = 0; i < _popupPool.Count; i++)
             {
                 _popupPool[i].Active = false;
@@ -751,6 +940,20 @@ namespace Game2.Gameplay
                 e.HitFlashTimer = 0f;
                 e.AnimTimer = UnityEngine.Random.Range(0f, 1f);
                 e.WeakpointGreatHits = 0;
+                e.IsElite = false;
+                e.IsChieftain = false;
+                e.Affix1 = EnemyAffix.None;
+                e.Affix2 = EnemyAffix.None;
+                e.SlowTimer = 0f;
+                e.FreezeTimer = 0f;
+                e.IceStacks = 0;
+                e.ArmorShredTimer = 0f;
+                e.PreBiteTimer = 0f;
+                e.BombBeatsLeft = def.countdownBeats;
+                e.WebTargetSlot = -1;
+                e.WebGreatHitsLeft = def.websTower ? 2 : 0;
+                e.ParryWindowActive = false;
+                e.HasSplitOnce = false;
                 e.X = Mathf.Clamp(xPos, -LaneHalfWidth, LaneHalfWidth);
                 e.Y = yPos;
 
@@ -762,11 +965,21 @@ namespace Game2.Gameplay
                 {
                     EnemyKind.Boss => 1.65f,
                     EnemyKind.Armor => 0.82f,
+                    EnemyKind.RhythmArmor => 0.86f,
                     EnemyKind.Shield => 0.68f,
                     EnemyKind.Explosive => 0.70f,
+                    EnemyKind.CountdownBomb => 0.74f,
+                    EnemyKind.Webber => 0.72f,
+                    EnemyKind.Jammer => 0.72f,
+                    EnemyKind.Drummer => 0.78f,
                     EnemyKind.Fast => 0.70f,
                     _ => 0.72f
                 };
+
+                if (e.FreezeOverlay != null) e.FreezeOverlay.enabled = false;
+                if (e.EliteRim != null) e.EliteRim.enabled = false;
+                if (e.CrownBadge != null) e.CrownBadge.enabled = false;
+                if (e.SpecialBadgeTmp != null) e.SpecialBadgeTmp.gameObject.SetActive(false);
 
                 if (e.OutlineBackdrop != null)
                 {
@@ -869,22 +1082,33 @@ namespace Game2.Gameplay
             _judgmentPopupSr.enabled = _judgmentPopupSr.sprite != null;
             float scale = grade == RhythmGrade.Great ? 0.50f : (grade == RhythmGrade.Miss ? 0.46f : 0.44f);
             _judgmentPopupSr.transform.localScale = Vector3.one * scale;
-            Vector3 jPos = new Vector3(Mathf.Clamp(_lastRingPos.x, -2.6f, 2.6f), Mathf.Clamp(_lastRingPos.y + 0.92f, -2.5f, 5.2f), 0f);
+            // Pinned strictly at one stable position directly above the rhythm ring, overwriting previous!
+            Vector3 jPos = new Vector3(Mathf.Clamp(_lastRingPos.x, -2.5f, 2.5f), Mathf.Clamp(_lastRingPos.y + 0.92f, -2.5f, 5.2f), 0f);
             _judgmentPopupSr.transform.position = jPos;
             _judgmentPopupSr.color = Color.white;
-            _judgmentPopupTimer = 0.46f;
+            _judgmentPopupTimer = 0.25f;
+
+            // Accessibility shape marker (color + distinct shape!)
+            if (_judgmentShapeTmp != null)
+            {
+                _judgmentShapeTmp.text = grade == RhythmGrade.Great ? "★" : (grade == RhythmGrade.Good ? "●" : "✕");
+                _judgmentShapeTmp.color = grade == RhythmGrade.Great
+                    ? new Color(1f, 0.92f, 0.22f)
+                    : (grade == RhythmGrade.Good ? new Color(0.28f, 0.98f, 0.72f) : new Color(1f, 0.28f, 0.24f));
+                _judgmentShapeTmp.transform.position = jPos + new Vector3(-1.12f, 0f, 0f);
+                _judgmentShapeTmp.gameObject.SetActive(true);
+            }
 
             if (_chainDeltaTmp != null && chainDelta != 0)
             {
                 _chainDeltaTmp.text = chainDelta > 0 ? $"+{chainDelta} CHUỖI" : $"{chainDelta} CHUỖI";
-                _chainDeltaTmp.fontSize = 4.2f;
+                _chainDeltaTmp.fontSize = 4.0f;
                 _chainDeltaTmp.color = grade == RhythmGrade.Great
                     ? new Color(1f, 0.90f, 0.22f)
                     : (grade == RhythmGrade.Good ? new Color(0.32f, 0.98f, 0.72f) : new Color(1f, 0.30f, 0.26f));
-                // Place cleanly ABOVE the judgment banner so it never hides the compact rhythm ring
-                _chainDeltaTmp.transform.position = jPos + new Vector3(0.0f, 0.50f, 0f);
+                _chainDeltaTmp.transform.position = jPos + new Vector3(0.0f, 0.44f, 0f);
                 _chainDeltaTmp.gameObject.SetActive(true);
-                _chainDeltaTimer = 0.62f;
+                _chainDeltaTimer = 0.25f;
             }
         }
 
@@ -921,7 +1145,7 @@ namespace Game2.Gameplay
             }
         }
 
-        public void SpawnProjectile(Vector3 start, EnemyUnit target, bool fromHero, bool isCannon, bool pierce, float speed, float damage, float blastRadius, float knockback, RhythmGrade grade)
+        public void SpawnProjectile(Vector3 start, EnemyUnit target, bool fromHero, bool isCannon, bool pierce, float speed, float damage, float blastRadius, float knockback, RhythmGrade grade, bool isIce = false, bool isLightning = false, bool isShrapnel = false, bool beatEmpowered = false)
         {
             for (int i = 0; i < _bulletPool.Count; i++)
             {
@@ -931,6 +1155,10 @@ namespace Game2.Gameplay
                 b.Active = true;
                 b.FromHero = fromHero;
                 b.IsCannon = isCannon;
+                b.IsIce = isIce;
+                b.IsLightning = isLightning;
+                b.IsShrapnel = isShrapnel;
+                b.BeatEmpowered = beatEmpowered;
                 b.Pierce = pierce;
                 b.PierceLeft = pierce ? 2 : 0;
                 b.Speed = speed;
@@ -944,9 +1172,14 @@ namespace Game2.Gameplay
                 b.HitSet.Clear();
 
                 b.Go.transform.position = start;
-                b.Sr.sprite = Catalog.Get(isCannon ? "fx_explosion" : "fx_bullet");
-                b.Sr.color = fromHero ? (grade == RhythmGrade.Great ? new Color(1f, 0.92f, 0.35f) : Color.white) : (isCannon ? new Color(1f, 0.65f, 0.2f) : new Color(0.75f, 0.95f, 1f));
-                b.Go.transform.localScale = Vector3.one * (isCannon ? 0.22f : (fromHero ? 0.36f : 0.22f));
+                b.Sr.sprite = Catalog.Get(isIce ? "fx_ice" : (isLightning ? "fx_lightning" : (isCannon ? "fx_explosion" : "fx_bullet")));
+                b.Sr.color = isIce ? new Color(0.45f, 0.94f, 1f)
+                    : (isLightning ? new Color(0.75f, 0.92f, 1f)
+                    : (isShrapnel ? new Color(0.65f, 0.96f, 1f)
+                    : (fromHero ? (grade == RhythmGrade.Great ? (_isSweetSpotVisual ? new Color(1f, 0.56f, 0.16f) : new Color(1f, 0.92f, 0.35f)) : Color.white)
+                    : (isCannon ? new Color(1f, 0.65f, 0.2f) : new Color(0.75f, 0.95f, 1f)))));
+                float baseScale = isCannon ? 0.22f : (isIce ? 0.20f : (isLightning ? 0.22f : (isShrapnel ? 0.14f : (fromHero ? 0.36f : 0.22f))));
+                b.Go.transform.localScale = Vector3.one * (beatEmpowered ? baseScale * 1.32f : baseScale);
                 b.Go.SetActive(true);
                 ActiveBulletCount++;
                 if (ActiveBulletCount > MaxBulletCountSeen) MaxBulletCountSeen = ActiveBulletCount;
@@ -1126,7 +1359,7 @@ namespace Game2.Gameplay
             }
         }
 
-        public void TriggerUltimateSequence(List<EnemyUnit> targets)
+        public void TriggerUltimateSequence(List<EnemyUnit> targets, bool isTrueUltimate = false)
         {
             _ultSeqActive = true;
             _ultSeqAge = 0f;
@@ -1140,17 +1373,25 @@ namespace Game2.Gameplay
                         _ultTargetPositions.Add(targets[i].Go.transform.position + Vector3.up * 0.6f);
             }
             TriggerHeroShootPose(true);
-            ShakeScreen(0.32f);
+            ShakeScreen(isTrueUltimate ? 0.42f : 0.30f);
 
-            // Phase 1 (t = 0.00): Hero muzzle charge + 3 thin converging volley bolts + target lightning tendrils (NO flat giant slab!)
+            // Local darken backdrop behind blast (never darkens HUD or rhythm ring!)
+            if (_ultDarkenSr != null)
+            {
+                _ultDarkenSr.enabled = true;
+                _ultDarkenSr.color = new Color(0.02f, 0.04f, 0.12f, isTrueUltimate ? 0.56f : 0.38f);
+            }
+
+            // Phase 1 (t = 0.00): Hero muzzle charge + converging volley bolts
             Vector3 heroPos = GetHeroMuzzlePos();
-            SpawnParticle(_ringThickSprite, heroPos, Vector3.zero, 0.24f, Vector3.one * 0.28f, Vector3.one * 1.35f, new Color(1f, 0.90f, 0.28f, 0.98f), new Color(1f, 0.55f, 0.12f, 0f), 36, 0f);
-            SpawnFx("fx_muzzle", heroPos, 0.22f, 0.35f, 0.85f, new Color(1f, 0.95f, 0.65f, 1f), false, 36);
-            SpawnBeam(heroPos + new Vector3(-0.25f, 0f, 0f), _ultCenter, new Color(0.40f, 0.96f, 1f, 0.95f), 0.16f, 0.18f, 35);
-            SpawnBeam(heroPos, _ultCenter, new Color(1f, 0.94f, 0.52f, 1f), 0.24f, 0.18f, 36);
-            SpawnBeam(heroPos + new Vector3(0.25f, 0f, 0f), _ultCenter, new Color(0.40f, 0.96f, 1f, 0.95f), 0.16f, 0.18f, 35);
+            Color coreCol = isTrueUltimate ? new Color(1f, 0.46f, 0.10f, 1f) : new Color(1f, 0.90f, 0.28f, 0.98f);
+            SpawnParticle(_ringThickSprite, heroPos, Vector3.zero, 0.24f, Vector3.one * 0.28f, Vector3.one * (isTrueUltimate ? 1.8f : 1.35f), coreCol, new Color(1f, 0.55f, 0.12f, 0f), 36, 0f);
+            SpawnFx("fx_muzzle", heroPos, 0.22f, 0.35f, isTrueUltimate ? 1.15f : 0.85f, new Color(1f, 0.95f, 0.65f, 1f), false, 36);
+            SpawnBeam(heroPos + new Vector3(-0.25f, 0f, 0f), _ultCenter, isTrueUltimate ? new Color(1f, 0.45f, 0.12f, 0.98f) : new Color(0.40f, 0.96f, 1f, 0.95f), isTrueUltimate ? 0.26f : 0.16f, 0.18f, 35);
+            SpawnBeam(heroPos, _ultCenter, new Color(1f, 0.94f, 0.52f, 1f), isTrueUltimate ? 0.36f : 0.24f, 0.20f, 36);
+            SpawnBeam(heroPos + new Vector3(0.25f, 0f, 0f), _ultCenter, isTrueUltimate ? new Color(1f, 0.45f, 0.12f, 0.98f) : new Color(0.40f, 0.96f, 1f, 0.95f), isTrueUltimate ? 0.26f : 0.16f, 0.18f, 35);
             for (int i = 0; i < _ultTargetPositions.Count && i < 6; i++)
-                SpawnBeam(_ultCenter, _ultTargetPositions[i], new Color(0.45f, 0.96f, 1f, 0.90f), 0.14f, 0.22f, 35);
+                SpawnBeam(_ultCenter, _ultTargetPositions[i], isTrueUltimate ? new Color(1f, 0.72f, 0.22f, 0.95f) : new Color(0.45f, 0.96f, 1f, 0.90f), 0.14f, 0.22f, 35);
         }
 
         private void TickUltimateSequence(float dt)
@@ -1220,10 +1461,12 @@ namespace Game2.Gameplay
             }
         }
 
-        public void AddDamagePopup(EnemyUnit enemy, int dmg, Color color)
+        public void AddDamagePopup(EnemyUnit enemy, int dmg, Color color, bool isImportant = true)
         {
             if (dmg <= 0 || enemy == null) return;
             OnDamagePopupHint?.Invoke(enemy.Def.displayName, dmg);
+            // Hide tiny tower tick numbers so battlefield stays clean; show big hits / Great / Crits
+            if (!isImportant && dmg < 75) return;
 
             for (int i = 0; i < _popupPool.Count; i++)
             {
@@ -1275,11 +1518,53 @@ namespace Game2.Gameplay
 
         public void ShakeScreen(float duration = 0.14f)
         {
-            if (!IsLowQuality) _shakeTimer = Mathf.Max(_shakeTimer, duration);
+            if (!IsLowQuality && !_reduceMotionParticles) _shakeTimer = Mathf.Max(_shakeTimer, duration);
         }
 
         public void TickVisuals(float dt, EnemyUnit target, float beatProgress01, bool isBattleActive, bool isOverheated, float overheatProgress01)
         {
+            // Subtle BPM bounce on Hero & Towers synced to beat progress
+            float bpmPulse = isBattleActive ? (Mathf.Pow(Mathf.Abs(Mathf.Cos(beatProgress01 * Mathf.PI)), 6f) * 0.055f) : 0f;
+            if (_heroSr != null)
+            {
+                float hs = 0.80f * (1f + bpmPulse);
+                _heroSr.transform.localScale = new Vector3(hs, hs * (1f - bpmPulse * 0.35f), 1f);
+            }
+
+            // Sweet-spot barrel glow (Heat 70-95%)
+            if (_sweetGlowSr != null)
+            {
+                if (isBattleActive && _isSweetSpotVisual)
+                {
+                    _sweetGlowSr.enabled = true;
+                    float gAlpha = 0.45f + 0.28f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 10f));
+                    _sweetGlowSr.color = new Color(1f, 0.48f, 0.10f, gAlpha);
+                }
+                else
+                {
+                    _sweetGlowSr.enabled = false;
+                }
+            }
+
+            // Ultimate local darken fade-out
+            if (_ultDarkenSr != null && _ultDarkenSr.enabled)
+            {
+                var uc = _ultDarkenSr.color;
+                uc.a = Mathf.Max(0f, uc.a - dt * 1.15f);
+                _ultDarkenSr.color = uc;
+                if (uc.a <= 0.01f) _ultDarkenSr.enabled = false;
+            }
+
+            // Priority target golden reticle fade-out
+            if (_priorityReticleTimer > 0f && _priorityReticleSr != null)
+            {
+                _priorityReticleTimer -= dt;
+                float t = Mathf.Clamp01(_priorityReticleTimer / 0.24f);
+                _priorityReticleSr.transform.localScale = Vector3.one * Mathf.Lerp(0.85f, 1.30f, t);
+                _priorityReticleSr.color = new Color(1f, 0.90f, 0.22f, t);
+                if (_priorityReticleTimer <= 0f) _priorityReticleSr.enabled = false;
+            }
+
             // Hero animation
             _heroAnimTimer += dt * 5f;
             if (_heroUltPoseTimer > 0f)
@@ -1299,36 +1584,49 @@ namespace Game2.Gameplay
                 if (_heroIdleFrames[fi] != null) _heroSr.sprite = _heroIdleFrames[fi];
             }
 
-            // Tower recoil recovery
+            // Tower recoil recovery + BPM bounce + web overlay
             for (int i = 0; i < Towers.Length; i++)
             {
                 var t = Towers[i];
+                if (t.EmpowerTimer > 0f) t.EmpowerTimer = Mathf.Max(0f, t.EmpowerTimer - dt);
+                if (t.WebOverlay != null) t.WebOverlay.enabled = t.Webbed;
                 if (t.Recoil > 0f)
                 {
                     t.Recoil = Mathf.Max(0f, t.Recoil - dt * 6f);
                     t.Go.transform.position = t.BasePos + Vector3.up * (t.Recoil * 0.18f);
                     t.Muzzle.enabled = t.Recoil > 0.55f;
                 }
-                else if (t.Muzzle != null) t.Muzzle.enabled = false;
+                else
+                {
+                    t.Go.transform.position = t.BasePos + Vector3.up * (bpmPulse * 0.7f);
+                    if (t.Muzzle != null) t.Muzzle.enabled = false;
+                }
             }
 
-            // Judgment popup fade
+            // Judgment popup fade (pinned, strictly <= 0.25s!)
             if (_judgmentPopupTimer > 0f)
             {
                 _judgmentPopupTimer -= dt;
-                float t = Mathf.Clamp01(_judgmentPopupTimer / 0.45f);
+                float t = Mathf.Clamp01(_judgmentPopupTimer / 0.25f);
                 _judgmentPopupSr.color = new Color(1f, 1f, 1f, t);
-                _judgmentPopupSr.transform.position += Vector3.up * (dt * 0.48f);
-                if (_judgmentPopupTimer <= 0f) _judgmentPopupSr.enabled = false;
+                if (_judgmentShapeTmp != null)
+                {
+                    var sc = _judgmentShapeTmp.color;
+                    _judgmentShapeTmp.color = new Color(sc.r, sc.g, sc.b, t);
+                }
+                if (_judgmentPopupTimer <= 0f)
+                {
+                    _judgmentPopupSr.enabled = false;
+                    if (_judgmentShapeTmp != null) _judgmentShapeTmp.gameObject.SetActive(false);
+                }
             }
 
             if (_chainDeltaTimer > 0f && _chainDeltaTmp != null)
             {
                 _chainDeltaTimer -= dt;
-                float t = Mathf.Clamp01(_chainDeltaTimer / 0.55f);
+                float t = Mathf.Clamp01(_chainDeltaTimer / 0.25f);
                 var c = _chainDeltaTmp.color;
                 _chainDeltaTmp.color = new Color(c.r, c.g, c.b, t);
-                _chainDeltaTmp.transform.position += Vector3.up * (dt * 0.35f);
                 if (_chainDeltaTimer <= 0f) _chainDeltaTmp.gameObject.SetActive(false);
             }
 
@@ -1370,15 +1668,61 @@ namespace Game2.Gameplay
                     }
                     else
                     {
-                        _ringGoodZone.color = new Color(0.18f, 0.96f, 0.68f, 0.88f);
-                        _ringGreatZone.color = inGreatWindow
-                            ? new Color(1f, 0.96f, 0.38f, 1f)
-                            : new Color(1f, 0.88f, 0.24f, 0.92f);
-                        _ringCenterDot.color = new Color(1f, 0.96f, 0.60f, 1f);
-                        Color outer = inGreatWindow
-                            ? new Color(1f, 0.92f, 0.25f, 1f)
-                            : new Color(0.32f, 0.96f, 1f, 0.94f);
-                        _ringContractingHalo.color = outer;
+                        if (_currentBeatNote == BeatNoteKind.Forbidden)
+                        {
+                            _ringGoodZone.color = new Color(0.92f, 0.16f, 0.48f, 0.92f);
+                            _ringGreatZone.color = new Color(1f, 0.14f, 0.28f, 1f);
+                            _ringCenterDot.color = new Color(1f, 0.20f, 0.42f, 1f);
+                            _ringContractingHalo.color = new Color(0.96f, 0.22f, 0.62f, 0.98f);
+                            if (_specialBeatTmp != null)
+                            {
+                                _specialBeatTmp.text = "✕ CẤM BẤM!";
+                                _specialBeatTmp.color = new Color(1f, 0.34f, 0.52f);
+                                _specialBeatTmp.transform.position = _lastRingPos + new Vector3(0f, -0.82f, 0f);
+                                _specialBeatTmp.gameObject.SetActive(true);
+                            }
+                        }
+                        else if (_currentBeatNote == BeatNoteKind.HoldStart || _currentBeatNote == BeatNoteKind.HoldRelease)
+                        {
+                            _ringGoodZone.color = new Color(0.18f, 0.88f, 1f, 0.94f);
+                            _ringGreatZone.color = new Color(1f, 0.88f, 0.22f, 1f);
+                            _ringCenterDot.color = new Color(0.35f, 0.98f, 1f, 1f);
+                            _ringContractingHalo.color = new Color(0.28f, 0.94f, 1f, 0.98f);
+                            if (_specialBeatTmp != null)
+                            {
+                                _specialBeatTmp.text = _currentBeatNote == BeatNoteKind.HoldStart ? "GIỮ..." : "THẢ!";
+                                _specialBeatTmp.color = new Color(0.45f, 0.98f, 1f);
+                                _specialBeatTmp.transform.position = _lastRingPos + new Vector3(0f, -0.82f, 0f);
+                                _specialBeatTmp.gameObject.SetActive(true);
+                            }
+                        }
+                        else if (_currentBeatNote == BeatNoteKind.Parry || _currentBeatNote == BeatNoteKind.LastStandGold)
+                        {
+                            _ringGoodZone.color = new Color(1f, 0.82f, 0.16f, 0.98f);
+                            _ringGreatZone.color = new Color(1f, 0.98f, 0.45f, 1f);
+                            _ringCenterDot.color = new Color(1f, 0.98f, 0.65f, 1f);
+                            _ringContractingHalo.color = new Color(1f, 0.88f, 0.20f, 1f);
+                            if (_specialBeatTmp != null)
+                            {
+                                _specialBeatTmp.text = _currentBeatNote == BeatNoteKind.Parry ? "⚡ PHẢN ĐÒN!" : "★ PHÁCH VÀNG!";
+                                _specialBeatTmp.color = new Color(1f, 0.94f, 0.30f);
+                                _specialBeatTmp.transform.position = _lastRingPos + new Vector3(0f, -0.82f, 0f);
+                                _specialBeatTmp.gameObject.SetActive(true);
+                            }
+                        }
+                        else
+                        {
+                            _ringGoodZone.color = _isFeverVisual ? new Color(1f, 0.72f, 0.18f, 0.94f) : new Color(0.18f, 0.96f, 0.68f, 0.88f);
+                            _ringGreatZone.color = inGreatWindow
+                                ? new Color(1f, 0.96f, 0.38f, 1f)
+                                : new Color(1f, 0.88f, 0.24f, 0.92f);
+                            _ringCenterDot.color = new Color(1f, 0.96f, 0.60f, 1f);
+                            Color outer = _isFeverVisual
+                                ? new Color(1f, 0.86f, 0.20f, 0.98f)
+                                : (inGreatWindow ? new Color(1f, 0.92f, 0.25f, 1f) : new Color(0.32f, 0.96f, 1f, 0.94f));
+                            _ringContractingHalo.color = outer;
+                            if (_specialBeatTmp != null) _specialBeatTmp.gameObject.SetActive(false);
+                        }
                         _overheatWorldRoot.SetActive(false);
                     }
                 }
@@ -1443,19 +1787,20 @@ namespace Game2.Gameplay
                 }
             }
 
-            // Camera micro-shake
-            if (_cam != null)
+            // World-only micro-shake (NEVER shakes camera or UI/Rhythm Ring!)
+            if (_shakeTimer > 0f && !_reduceMotionParticles)
             {
-                if (_shakeTimer > 0f)
-                {
-                    _shakeTimer -= dt;
-                    _cam.transform.position = _camBasePos + new Vector3(UnityEngine.Random.Range(-0.12f, 0.12f), UnityEngine.Random.Range(-0.12f, 0.12f), 0f);
-                }
-                else
-                {
-                    _cam.transform.position = _camBasePos;
-                }
+                _shakeTimer -= dt;
+                _rootShakeOffset = new Vector3(UnityEngine.Random.Range(-0.11f, 0.11f), UnityEngine.Random.Range(-0.11f, 0.11f), 0f);
             }
+            else
+            {
+                _rootShakeOffset = Vector3.zero;
+            }
+            if (_root != null) _root.localPosition = _rootShakeOffset;
+            if (_rhythmRingRoot != null && _rhythmRingRoot.gameObject.activeSelf)
+                _rhythmRingRoot.position = _lastRingPos - _rootShakeOffset;
+            if (_cam != null) _cam.transform.position = _camBasePos;
 
             RecountActive();
         }
@@ -1586,7 +1931,58 @@ namespace Game2.Gameplay
             }
             else
             {
-                e.Go.transform.localScale = Vector3.one * scale;
+                // Pre-bite swell warning right before attacking wall
+                float preBite = (e.PreBiteTimer > 0f) ? (1f + 0.16f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 18f))) : 1f;
+                e.Go.transform.localScale = Vector3.one * (scale * preBite);
+            }
+
+            if (e.FreezeOverlay != null)
+            {
+                e.FreezeOverlay.enabled = e.FreezeTimer > 0f;
+                e.FreezeOverlay.sortingOrder = Mathf.Clamp(Mathf.RoundToInt((10f - e.Y) * 2f), 2, 24) + 2;
+            }
+            if (e.EliteRim != null)
+            {
+                e.EliteRim.enabled = e.IsElite || e.IsChieftain;
+                e.EliteRim.color = e.IsChieftain ? new Color(1f, 0.56f, 0.14f, 0.96f) : new Color(1f, 0.88f, 0.18f, 0.92f);
+            }
+            if (e.CrownBadge != null) e.CrownBadge.enabled = e.IsChieftain;
+            if (e.SpecialBadgeTmp != null)
+            {
+                if (e.Def.kind == EnemyKind.CountdownBomb && e.BombBeatsLeft > 0)
+                {
+                    e.SpecialBadgeTmp.gameObject.SetActive(true);
+                    e.SpecialBadgeTmp.text = $"{e.BombBeatsLeft}";
+                    e.SpecialBadgeTmp.color = e.BombBeatsLeft <= 1 ? new Color(1f, 0.92f, 0.18f) : new Color(1f, 0.45f, 0.22f);
+                }
+                else if (e.Def.kind == EnemyKind.Webber && e.WebGreatHitsLeft > 0)
+                {
+                    e.SpecialBadgeTmp.gameObject.SetActive(true);
+                    e.SpecialBadgeTmp.text = $"TƠ {e.WebGreatHitsLeft}";
+                    e.SpecialBadgeTmp.color = Color.white;
+                }
+                else if (e.Def.kind == EnemyKind.RhythmArmor)
+                {
+                    e.SpecialBadgeTmp.gameObject.SetActive(true);
+                    e.SpecialBadgeTmp.text = "GIÁP NHỊP";
+                    e.SpecialBadgeTmp.color = new Color(0.75f, 0.90f, 1f);
+                }
+                else if (e.Def.kind == EnemyKind.Jammer)
+                {
+                    e.SpecialBadgeTmp.gameObject.SetActive(true);
+                    e.SpecialBadgeTmp.text = "NHIỄU";
+                    e.SpecialBadgeTmp.color = new Color(1f, 0.42f, 0.86f);
+                }
+                else if (e.Def.kind == EnemyKind.Drummer)
+                {
+                    e.SpecialBadgeTmp.gameObject.SetActive(true);
+                    e.SpecialBadgeTmp.text = "TRỐNG";
+                    e.SpecialBadgeTmp.color = new Color(1f, 0.72f, 0.24f);
+                }
+                else
+                {
+                    e.SpecialBadgeTmp.gameObject.SetActive(false);
+                }
             }
 
             int order = Mathf.Clamp(Mathf.RoundToInt((10f - e.Y) * 2f), 2, 24);
@@ -1731,8 +2127,46 @@ namespace Game2.Gameplay
                 EnemyKind.Shield => Catalog.Get("enemy_shield"),
                 EnemyKind.Explosive => Catalog.Get("enemy_explosive"),
                 EnemyKind.Boss => Catalog.Get("boss_dragon"),
+                EnemyKind.Webber => Catalog.Get("enemy_flying") ?? Catalog.Get("enemy_fast"),
+                EnemyKind.Jammer => Catalog.Get("enemy_healer") ?? Catalog.Get("enemy_normal"),
+                EnemyKind.RhythmArmor => Catalog.Get("enemy_elite") ?? Catalog.Get("enemy_armor"),
+                EnemyKind.Drummer => Catalog.Get("enemy_breaker") ?? Catalog.Get("enemy_armor"),
+                EnemyKind.CountdownBomb => Catalog.Get("enemy_explosive"),
                 _ => Catalog.Get("enemy_normal")
             };
+        }
+
+        private static Sprite CreateWallCrackSprite(int w, int h, int stage)
+        {
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            var clear = new Color(0, 0, 0, 0);
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                    tex.SetPixel(x, y, clear);
+
+            // Deterministic jagged lightning-like stone cracks scaling with stage 1..3
+            int branches = stage == 1 ? 3 : (stage == 2 ? 6 : 10);
+            var rng = new System.Random(101 + stage * 37);
+            for (int b = 0; b < branches; b++)
+            {
+                float x = (float)(w * (0.14 + 0.72 * rng.NextDouble()));
+                float y = (float)(h * (0.28 + 0.56 * rng.NextDouble()));
+                int segs = 12 + stage * 6;
+                float dx = (float)(rng.NextDouble() * 2.0 - 1.0) * 3.5f;
+                float dy = (float)(rng.NextDouble() * 2.0 - 1.0) * 3.5f;
+                for (int s = 0; s < segs; s++)
+                {
+                    int px = Mathf.Clamp((int)x, 1, w - 2);
+                    int py = Mathf.Clamp((int)y, 1, h - 2);
+                    tex.SetPixel(px, py, Color.white);
+                    tex.SetPixel(px + 1, py, new Color(1, 1, 1, 0.85f));
+                    if (stage >= 2) tex.SetPixel(px, py + 1, new Color(1, 1, 1, 0.65f));
+                    x += dx + (float)(rng.NextDouble() * 4.0 - 2.0);
+                    y += dy + (float)(rng.NextDouble() * 4.0 - 2.0);
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
         }
 
         private SpriteRenderer CreateLayer(string name, Sprite sp, Vector3 pos, Vector3 targetSizeOrScale, int order)

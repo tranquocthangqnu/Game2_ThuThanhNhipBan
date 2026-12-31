@@ -14,10 +14,14 @@ namespace Game2.Gameplay
         public SpriteRenderer CoreGlow;
         public SpriteRenderer CorePinpoint;
         public SpriteRenderer ShieldOverlay;
+        public SpriteRenderer FreezeOverlay;
         public SpriteRenderer WeakpointOverlay;
         public SpriteRenderer TelegraphHalo;
+        public SpriteRenderer EliteRim;
+        public SpriteRenderer CrownBadge;
         public SpriteRenderer ClimbWarningBg;
         public TMPro.TextMeshPro ClimbWarning;
+        public TMPro.TextMeshPro SpecialBadgeTmp;
         public GameObject BossSlamZoneRoot;
         public SpriteRenderer BossSlamZoneFill;
         public SpriteRenderer BossSlamZoneRing;
@@ -47,6 +51,22 @@ namespace Game2.Gameplay
         public float Y;
         public float BaseScale;
         public Sprite[] ClimbFrames;
+
+        // Đợt A extended enemy states
+        public bool IsElite;
+        public bool IsChieftain;
+        public EnemyAffix Affix1;
+        public EnemyAffix Affix2;
+        public float SlowTimer;
+        public float FreezeTimer;
+        public int IceStacks;
+        public float ArmorShredTimer;
+        public float PreBiteTimer;
+        public int BombBeatsLeft;
+        public int WebTargetSlot = -1;
+        public int WebGreatHitsLeft;
+        public bool ParryWindowActive;
+        public bool HasSplitOnce;
     }
 
     public class ProjectileUnit
@@ -56,7 +76,11 @@ namespace Game2.Gameplay
         public bool Active;
         public bool FromHero;
         public bool IsCannon;
+        public bool IsIce;
+        public bool IsLightning;
+        public bool IsShrapnel;
         public bool Pierce;
+        public bool BeatEmpowered;
         public int PierceLeft;
         public float Speed;
         public float Damage;
@@ -106,11 +130,15 @@ namespace Game2.Gameplay
         public int Level; // 0 = empty, 1..3
         public float FireTimer;
         public float Recoil;
+        public float EmpowerTimer;
+        public bool Webbed;
+        public int WebHitsLeft;
         public Vector3 BasePos;
         public GameObject Go;
         public SpriteRenderer Sr;
         public SpriteRenderer Muzzle;
         public SpriteRenderer Pedestal;
+        public SpriteRenderer WebOverlay;
     }
 
     public class DamagePopup

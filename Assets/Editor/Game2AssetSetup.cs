@@ -58,14 +58,14 @@ namespace Game2.EditorTools
             ConfigureFolder("Assets/Art/Sprites/Animation", new Vector2(0.5f, 0.08f), 100f);
             ConfigureCharactersFolder();
 
-            CreateOrUpdateAtlas("UIAtlas", new[] { "Assets/Art/Sprites/UI" });
+            CreateOrUpdateAtlas("UIAtlas", new[] { "Assets/Art/Sprites/UI" }, androidAstc: true);
             CreateOrUpdateAtlas("GameplayAtlas", new[] {
                 "Assets/Art/Sprites/Characters",
                 "Assets/Art/Sprites/Enemies",
                 "Assets/Art/Sprites/Animation",
                 "Assets/Art/Sprites/Background"
-            });
-            CreateOrUpdateAtlas("FXAtlas", new[] { "Assets/Art/Sprites/FX" });
+            }, androidAstc: true);
+            CreateOrUpdateAtlas("FXAtlas", new[] { "Assets/Art/Sprites/FX" }, androidAstc: true);
 
             // Android portrait PlayerSettings
             PlayerSettings.companyName = "Game2Studio";
@@ -93,7 +93,7 @@ namespace Game2.EditorTools
                 string name = Path.GetFileNameWithoutExtension(path);
                 Vector2 pivot = new Vector2(0.5f, 0.08f);
                 if (name == "gun_main" || name == "ground_tile") pivot = new Vector2(0.5f, 0.5f);
-                else if (name.StartsWith("tower_machine") || name.StartsWith("tower_cannon")) pivot = new Vector2(0.5f, 0.15f);
+                else if (name.StartsWith("tower_machine") || name.StartsWith("tower_cannon") || name == "tower_ice" || name == "tower_lightning") pivot = new Vector2(0.5f, 0.15f);
                 else if (name.StartsWith("wall_")) pivot = new Vector2(0.5f, 0.0f);
                 ApplySpriteImport(path, pivot, 100f);
             }
@@ -133,7 +133,7 @@ namespace Game2.EditorTools
             importer.SaveAndReimport();
         }
 
-        private static void CreateOrUpdateAtlas(string atlasName, string[] folders)
+        private static void CreateOrUpdateAtlas(string atlasName, string[] folders, bool androidAstc = true)
         {
             string path = $"{AtlasRoot}/{atlasName}.spriteatlas";
             var atlas = AssetDatabase.LoadAssetAtPath<SpriteAtlas>(path);
@@ -153,6 +153,17 @@ namespace Game2.EditorTools
             tex.generateMipMaps = false;
             tex.filterMode = FilterMode.Bilinear;
             atlas.SetTextureSettings(tex);
+
+            if (androidAstc)
+            {
+                var androidSettings = atlas.GetPlatformSettings("Android");
+                androidSettings.name = "Android";
+                androidSettings.overridden = true;
+                androidSettings.maxTextureSize = 2048;
+                androidSettings.format = TextureImporterFormat.ASTC_6x6;
+                androidSettings.compressionQuality = 50;
+                atlas.SetPlatformSettings(androidSettings);
+            }
 
             var oldPackables = atlas.GetPackables();
             if (oldPackables != null && oldPackables.Length > 0)
