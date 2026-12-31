@@ -208,8 +208,19 @@ namespace Game2.Gameplay
                 }
             }
 
-            // Spawn first enemy immediately (<1s requirement!)
-            _spawnTimer = 0.05f;
+            // Spawn opening cluster immediately on Wave 1 so battlefield feels dense right away (<0.5s)
+            if (CurrentWaveIndex == 0 && _spawnQueue.Count >= 4)
+            {
+                float[] xs = { -2.4f, -0.8f, 0.9f, 2.3f };
+                float[] ys = { -6.4f, -5.6f, -4.9f, -4.2f };
+                for (int i = 0; i < 4; i++)
+                {
+                    var k = _spawnQueue.Dequeue();
+                    Battlefield.SpawnEnemy(Config.GetEnemy(k), xs[i], ys[i]);
+                }
+            }
+
+            _spawnTimer = 0.08f;
             _firstWaveStarted = true;
             OnHudUpdated?.Invoke();
         }

@@ -224,8 +224,8 @@ namespace Game2.Gameplay
 
                 var telegraph = new GameObject("TelegraphHalo").AddComponent<SpriteRenderer>();
                 telegraph.transform.SetParent(go.transform, false);
-                telegraph.transform.localPosition = new Vector3(0f, 0.85f, 0f);
-                telegraph.transform.localScale = Vector3.one * 2.6f;
+                telegraph.transform.localPosition = new Vector3(0f, 0.10f, 0f);
+                telegraph.transform.localScale = new Vector3(1.35f, 0.42f, 1f);
                 telegraph.sprite = _circleSprite;
                 telegraph.color = new Color(1f, 0.16f, 0.16f, 0f);
                 telegraph.sortingOrder = 3;
@@ -233,25 +233,34 @@ namespace Game2.Gameplay
 
                 var weak = new GameObject("Weakpoint").AddComponent<SpriteRenderer>();
                 weak.transform.SetParent(go.transform, false);
-                weak.transform.localPosition = new Vector3(0f, 1.05f, 0f);
-                weak.transform.localScale = Vector3.one * 0.62f;
+                weak.transform.localPosition = new Vector3(0f, 0.72f, 0f);
+                weak.transform.localScale = Vector3.one * 0.22f;
                 weak.sprite = Catalog.Get("fx_weakpoint");
-                weak.sortingOrder = 12;
+                weak.sortingOrder = 14;
                 weak.enabled = false;
 
+                var warnBgGo = new GameObject("ClimbWarningBg");
+                warnBgGo.transform.SetParent(go.transform, false);
+                warnBgGo.transform.localPosition = new Vector3(0.48f, 1.52f, 0f);
+                warnBgGo.transform.localScale = Vector3.one * 0.56f;
+                var warnBg = warnBgGo.AddComponent<SpriteRenderer>();
+                warnBg.sprite = _circleSprite;
+                warnBg.color = new Color(0.92f, 0.12f, 0.12f, 0.96f);
+                warnBg.sortingOrder = 25;
+                warnBgGo.SetActive(false);
+
                 var warnGo = new GameObject("ClimbWarning");
-                warnGo.transform.SetParent(go.transform, false);
-                warnGo.transform.localPosition = new Vector3(0.55f, 1.65f, 0f);
+                warnGo.transform.SetParent(warnBgGo.transform, false);
+                warnGo.transform.localPosition = Vector3.zero;
                 var warnTmp = warnGo.AddComponent<TMPro.TextMeshPro>();
                 VietnameseFontHelper.ApplyTo(warnTmp);
                 warnTmp.text = "!";
-                warnTmp.fontSize = 6.5f;
+                warnTmp.fontSize = 6.8f;
                 warnTmp.fontStyle = TMPro.FontStyles.Bold;
-                warnTmp.color = new Color(1f, 0.22f, 0.18f, 1f);
+                warnTmp.color = new Color(1f, 0.95f, 0.4f, 1f);
                 warnTmp.alignment = TMPro.TextAlignmentOptions.Center;
-                warnTmp.sortingOrder = 25;
+                warnTmp.sortingOrder = 26;
                 warnTmp.rectTransform.sizeDelta = new Vector2(1.0f, 1.0f);
-                warnGo.SetActive(false);
 
                 var hpRoot = new GameObject("HpBar").transform;
                 hpRoot.SetParent(go.transform, false);
@@ -278,6 +287,7 @@ namespace Game2.Gameplay
                     ShieldOverlay = shield,
                     WeakpointOverlay = weak,
                     TelegraphHalo = telegraph,
+                    ClimbWarningBg = warnBg,
                     ClimbWarning = warnTmp,
                     HpBarRoot = hpRoot,
                     HpBarFill = hpFill
@@ -315,7 +325,7 @@ namespace Game2.Gameplay
                 go.SetActive(false);
                 var tmp = go.AddComponent<TMPro.TextMeshPro>();
                 VietnameseFontHelper.ApplyTo(tmp);
-                tmp.fontSize = 4.2f;
+                tmp.fontSize = 4.6f;
                 tmp.alignment = TMPro.TextAlignmentOptions.Center;
                 tmp.fontStyle = TMPro.FontStyles.Bold;
                 tmp.sortingOrder = 50;
@@ -401,7 +411,7 @@ namespace Game2.Gameplay
 
                 e.BaseScale = def.kind switch
                 {
-                    EnemyKind.Boss => 1.85f,
+                    EnemyKind.Boss => 1.70f,
                     EnemyKind.Armor => 0.78f,
                     EnemyKind.Shield => 0.68f,
                     EnemyKind.Explosive => 0.70f,
@@ -412,7 +422,7 @@ namespace Game2.Gameplay
                 e.ShieldOverlay.enabled = e.HasShield;
                 e.WeakpointOverlay.enabled = def.kind == EnemyKind.Boss;
                 if (e.TelegraphHalo != null) e.TelegraphHalo.enabled = def.kind == EnemyKind.Boss;
-                if (e.ClimbWarning != null) e.ClimbWarning.gameObject.SetActive(false);
+                if (e.ClimbWarningBg != null) e.ClimbWarningBg.gameObject.SetActive(false);
                 e.HpBarRoot.gameObject.SetActive(def.kind != EnemyKind.Boss); // Boss uses top HUD bar
                 UpdateEnemyVisualTransform(e);
                 e.Go.SetActive(true);
@@ -460,7 +470,7 @@ namespace Game2.Gameplay
             string key = grade == RhythmGrade.Great ? "fx_great" : (grade == RhythmGrade.Good ? "fx_good" : "fx_miss");
             _judgmentPopupSr.sprite = Catalog.Get(key);
             _judgmentPopupSr.enabled = _judgmentPopupSr.sprite != null;
-            _judgmentPopupSr.transform.localScale = Vector3.one * (grade == RhythmGrade.Great ? 0.34f : 0.28f);
+            _judgmentPopupSr.transform.localScale = Vector3.one * (grade == RhythmGrade.Great ? 0.36f : 0.30f);
             _judgmentPopupSr.transform.position = new Vector3(Mathf.Clamp(_lastRingPos.x, -2.8f, 2.8f), Mathf.Clamp(_lastRingPos.y + 0.95f, -5.2f, 5.4f), 0f);
             _judgmentPopupSr.color = Color.white;
             _judgmentPopupTimer = 0.42f;
@@ -711,10 +721,11 @@ namespace Game2.Gameplay
                 e.TelegraphHalo.sortingOrder = order - 1;
                 if (e.Def.kind == EnemyKind.Boss && e.StunTimer <= 0f)
                 {
-                    float pulse = 0.25f + 0.25f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 5f));
+                    float pulse = 0.28f + 0.18f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 5f));
                     e.TelegraphHalo.enabled = true;
                     e.TelegraphHalo.color = new Color(1f, 0.16f, 0.14f, pulse);
-                    e.TelegraphHalo.transform.localScale = Vector3.one * (2.4f + 0.35f * Mathf.Sin(Time.unscaledTime * 5f));
+                    float s = 1.32f + 0.14f * Mathf.Sin(Time.unscaledTime * 5f);
+                    e.TelegraphHalo.transform.localScale = new Vector3(s, s * 0.32f, 1f);
                 }
                 else
                 {
@@ -723,17 +734,20 @@ namespace Game2.Gameplay
             }
             if (e.Def.kind == EnemyKind.Boss && e.WeakpointOverlay.enabled)
             {
-                float wp = 0.58f + 0.12f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 7f));
+                float wp = 0.20f + 0.04f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 7f));
                 e.WeakpointOverlay.transform.localScale = Vector3.one * wp;
+                e.WeakpointOverlay.transform.localPosition = new Vector3(0f, 0.72f, 0f);
             }
-            if (e.ClimbWarning != null)
+            if (e.ClimbWarningBg != null)
             {
                 bool showWarn = e.Climbing && e.Def.kind != EnemyKind.Boss;
-                e.ClimbWarning.gameObject.SetActive(showWarn);
+                e.ClimbWarningBg.gameObject.SetActive(showWarn);
                 if (showWarn)
                 {
-                    float wp = 0.7f + 0.3f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 8f));
-                    e.ClimbWarning.color = new Color(1f, 0.20f, 0.16f, wp);
+                    float wp = 0.78f + 0.22f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 8f));
+                    e.ClimbWarningBg.color = new Color(0.95f, 0.12f, 0.12f, wp);
+                    e.ClimbWarningBg.sortingOrder = order + 4;
+                    if (e.ClimbWarning != null) e.ClimbWarning.sortingOrder = order + 5;
                 }
             }
 

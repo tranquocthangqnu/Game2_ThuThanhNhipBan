@@ -519,26 +519,34 @@ namespace Game2.Gameplay
                 new Vector2(0.50f, 0.14f)
             };
 
-            // Draw glowing path connectors between consecutive stage nodes FIRST (behind medallions)
+            // Draw natural curved Bezier stepping-stone path between stage nodes (NO white zigzag!)
+            var stepDotSprite = CreateBeveledPillSprite(new Color(0.95f, 0.80f, 0.35f, 1f), new Color(0.32f, 0.20f, 0.08f, 1f));
+            var lockedDotSprite = CreateBeveledPillSprite(new Color(0.68f, 0.62f, 0.50f, 0.95f), new Color(0.22f, 0.20f, 0.18f, 0.9f));
             for (int i = 0; i < nodes.Length - 1; i++)
             {
-                Vector2 a = new Vector2(nodes[i].x * 1080f, nodes[i].y * 1747f);
-                Vector2 b = new Vector2(nodes[i + 1].x * 1080f, nodes[i + 1].y * 1747f);
-                Vector2 mid = (a + b) * 0.5f;
-                float dist = Vector2.Distance(a, b);
-                float angle = Mathf.Atan2(b.y - a.y, b.x - a.x) * Mathf.Rad2Deg;
+                Vector2 p0 = new Vector2(nodes[i].x, nodes[i].y);
+                Vector2 p2 = new Vector2(nodes[i + 1].x, nodes[i + 1].y);
+                Vector2 dir = (p2 - p0);
+                Vector2 perp = new Vector2(-dir.y, dir.x).normalized;
+                float curveSign = (i % 2 == 0) ? 1f : -1f;
+                Vector2 p1 = (p0 + p2) * 0.5f + perp * (0.075f * curveSign);
 
-                var segGo = new GameObject($"Path_{i}", typeof(RectTransform), typeof(Image));
-                segGo.transform.SetParent(p, false);
-                var segRt = segGo.GetComponent<RectTransform>();
-                segRt.anchorMin = Vector2.zero;
-                segRt.anchorMax = Vector2.zero;
-                segRt.sizeDelta = new Vector2(dist, i == 0 ? 18f : 14f);
-                segRt.anchoredPosition = mid;
-                segRt.localRotation = Quaternion.Euler(0, 0, angle);
-                segGo.GetComponent<Image>().color = i == 0
-                    ? new Color(1f, 0.85f, 0.28f, 0.92f)
-                    : new Color(0.55f, 0.72f, 0.92f, 0.65f);
+                int dots = 9;
+                for (int d = 1; d < dots; d++)
+                {
+                    float t = d / (float)dots;
+                    float it = 1f - t;
+                    Vector2 pt = it * it * p0 + 2f * it * t * p1 + t * t * p2;
+                    float rxDot = i == 0 ? 0.015f : 0.012f;
+                    float ryDot = rxDot * 0.58f;
+                    var dotGo = new GameObject($"Step_{i}_{d}", typeof(RectTransform), typeof(Image));
+                    dotGo.transform.SetParent(p, false);
+                    var dotRt = dotGo.GetComponent<RectTransform>();
+                    SetAnchors(dotRt, new Vector2(pt.x - rxDot, pt.y - ryDot), new Vector2(pt.x + rxDot, pt.y + ryDot));
+                    var dotImg = dotGo.GetComponent<Image>();
+                    dotImg.sprite = i == 0 ? stepDotSprite : lockedDotSprite;
+                    dotImg.preserveAspect = true;
+                }
             }
 
             // Stage medallions (NO empty flat squares!)
@@ -689,16 +697,16 @@ namespace Game2.Gameplay
 
         private void BuildPausePanel()
         {
-            var p = CreateBox(_safeRoot, "PauseScreen", Vector2.zero, Vector2.one, new Color(0.02f, 0.06f, 0.14f, 0.85f));
+            var p = CreateBox(_safeRoot, "PauseScreen", Vector2.zero, Vector2.one, new Color(0.01f, 0.04f, 0.10f, 0.90f));
             _pausePanel = p.gameObject;
 
-            var card = CreateBox(p, "Card", new Vector2(0.14f, 0.26f), new Vector2(0.86f, 0.74f), new Color(0.09f, 0.20f, 0.34f, 0.96f));
-            CreateText(card, "Title", "TẠM DỪNG", 42, Color.white, TextAlignmentOptions.Center, new Vector2(0.1f, 0.82f), new Vector2(0.9f, 0.95f));
+            var card = CreateStyledPanel(p, "Card", new Vector2(0.12f, 0.24f), new Vector2(0.88f, 0.76f), new Color(0.07f, 0.16f, 0.30f, 0.98f), new Color(0.95f, 0.78f, 0.28f, 1f));
+            CreatePillLabel(card, "Title", "TẠM DỪNG", 40, new Color(1f, 0.92f, 0.45f), new Vector2(0.16f, 0.82f), new Vector2(0.84f, 0.95f));
 
-            CreateSpriteButton(card, "Resume", Catalog.Get("ui_btn_continue"), new Vector2(0.16f, 0.60f), new Vector2(0.84f, 0.76f), () => GM.TogglePause());
-            CreateColoredButton(card, "Restart", new Color(0.22f, 0.56f, 0.92f), new Vector2(0.16f, 0.42f), new Vector2(0.84f, 0.56f), () => GM.StartNewBattle(), out _, "Chơi lại");
-            CreateColoredButton(card, "Settings", new Color(0.32f, 0.42f, 0.55f), new Vector2(0.16f, 0.24f), new Vector2(0.84f, 0.38f), () => GM.OpenSettings(), out _, "Cài đặt");
-            CreateSpriteButton(card, "Exit", Catalog.Get("ui_btn_exit"), new Vector2(0.16f, 0.05f), new Vector2(0.84f, 0.20f), () => GM.ShowLobbyDemoStand());
+            CreateSpriteButton(card, "Resume", Catalog.Get("ui_btn_continue"), new Vector2(0.15f, 0.60f), new Vector2(0.85f, 0.76f), () => GM.TogglePause());
+            CreateColoredButton(card, "Restart", new Color(0.18f, 0.56f, 0.92f), new Vector2(0.15f, 0.42f), new Vector2(0.85f, 0.56f), () => GM.StartNewBattle(), out _, "Chơi lại");
+            CreateColoredButton(card, "Settings", new Color(0.32f, 0.44f, 0.58f), new Vector2(0.15f, 0.24f), new Vector2(0.85f, 0.38f), () => GM.OpenSettings(), out _, "Cài đặt");
+            CreateSpriteButton(card, "Exit", Catalog.Get("ui_btn_exit"), new Vector2(0.15f, 0.05f), new Vector2(0.85f, 0.20f), () => GM.ShowLobbyDemoStand());
         }
 
         private void BuildSettingsPanel()
@@ -890,8 +898,8 @@ namespace Game2.Gameplay
 
         private static Sprite CreateBeveledPillSprite(Color fill, Color border)
         {
-            const int w = 64, h = 40;
-            const int rad = 10;
+            const int w = 72, h = 44;
+            const int rad = 13;
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
             for (int y = 0; y < h; y++)
             {
@@ -901,19 +909,31 @@ namespace Game2.Gameplay
                     float dy = Mathf.Max(0, Mathf.Max(rad - y, y - (h - 1 - rad)));
                     float dist = Mathf.Sqrt(dx * dx + dy * dy);
                     if (dist > rad) { tex.SetPixel(x, y, Color.clear); continue; }
-                    if (dist > rad - 2.6f || x < 2 || x >= w - 2 || y < 2 || y >= h - 2)
+                    // Thick metallic outer dark rim + bright gold/inner rim bevel
+                    if (dist > rad - 2.2f || x < 2 || x >= w - 2 || y < 2 || y >= h - 2)
+                    {
+                        tex.SetPixel(x, y, new Color(0.08f, 0.09f, 0.12f, border.a));
+                    }
+                    else if (dist > rad - 4.6f || x < 4 || x >= w - 4 || y < 4 || y >= h - 4)
                     {
                         tex.SetPixel(x, y, border);
                     }
                     else
                     {
-                        float grad = Mathf.Lerp(0.84f, 1.14f, y / (float)(h - 1));
-                        tex.SetPixel(x, y, new Color(Mathf.Clamp01(fill.r * grad), Mathf.Clamp01(fill.g * grad), Mathf.Clamp01(fill.b * grad), fill.a));
+                        float yn = y / (float)(h - 1);
+                        float grad = Mathf.Lerp(0.72f, 1.15f, yn);
+                        // Glossy top specular band
+                        float gloss = yn > 0.62f ? (yn - 0.62f) * 0.48f : 0f;
+                        tex.SetPixel(x, y, new Color(
+                            Mathf.Clamp01(fill.r * grad + gloss),
+                            Mathf.Clamp01(fill.g * grad + gloss),
+                            Mathf.Clamp01(fill.b * grad + gloss),
+                            fill.a));
                     }
                 }
             }
             tex.Apply();
-            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(12, 12, 12, 12));
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(14, 14, 14, 14));
         }
 
         private static TMP_Text CreateText(Transform parent, string name, string text, float fontSize, Color color, TextAlignmentOptions align, Vector2 min, Vector2 max)
