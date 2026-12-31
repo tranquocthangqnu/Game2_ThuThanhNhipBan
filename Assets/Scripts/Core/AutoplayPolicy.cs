@@ -63,8 +63,8 @@ namespace Game2.Core
                     if (roll < 0.94) return RhythmGrade.Good;
                     return RhythmGrade.Miss;
                 }
-                if (roll < 0.64) return RhythmGrade.Great;
-                if (roll < 0.90) return RhythmGrade.Good;
+                if (roll < 0.66) return RhythmGrade.Great;
+                if (roll < 0.91) return RhythmGrade.Good;
                 return RhythmGrade.Miss;
             }
 
@@ -72,11 +72,11 @@ namespace Game2.Core
             {
                 if (highPriorityTarget)
                 {
-                    if (roll < 0.99) return RhythmGrade.Great;
+                    if (roll < 0.996) return RhythmGrade.Great;
                     return RhythmGrade.Good;
                 }
-                if (roll < 0.96) return RhythmGrade.Great;
-                if (roll < 0.995) return RhythmGrade.Good;
+                if (roll < 0.982) return RhythmGrade.Great;
+                if (roll < 0.999) return RhythmGrade.Good;
                 return RhythmGrade.Miss;
             }
 
@@ -117,9 +117,15 @@ namespace Game2.Core
 
         public bool ShouldUseTrueUltimate(bool energyReady, bool canSacrificeChain, bool bossActive, int engageCount)
         {
+            return ShouldUseTrueUltimate(energyReady, canSacrificeChain, bossActive, engageCount, 50);
+        }
+
+        public bool ShouldUseTrueUltimate(bool energyReady, bool canSacrificeChain, bool bossActive, int engageCount, int currentChain)
+        {
             if (!energyReady || !canSacrificeChain) return false;
             if (Profile == "casual") return false;
-            return bossActive || engageCount >= 8;
+            if (Profile == "perfect") return bossActive && currentChain >= 115;
+            return bossActive ? currentChain >= 90 : (currentChain >= 115 && engageCount >= 10);
         }
 
         public double GetTapOffsetSeconds(RhythmGrade desiredGrade)
@@ -192,7 +198,8 @@ namespace Game2.Core
                 case BetweenWaveOfferKind.HeroCard:
                     if (o.CardDef == null) return 60;
                     if (o.CardDef.isPact) return wallHpRatio > 0.70f ? 74 : 25;
-                    if (o.CardDef.isRuleBreaker) return 78;
+                    if (o.CardDef.isRuleBreaker)
+                        return o.CardDef.id == UpgradeCardId.AllOrNothing ? 20 : 78;
                     return o.CardDef.id switch
                     {
                         UpgradeCardId.HeroDamage => 80,

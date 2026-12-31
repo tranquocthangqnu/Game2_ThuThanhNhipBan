@@ -207,7 +207,7 @@ namespace Game2.Core
         public float baseWallMaxHp = 5000f;
         public int startBattleGold = 180;
         public int totalStageGoldBudget = 3200;
-        public int earlyStartBonusGold = 40;
+        public int earlyStartBonusGold = 25;
         public int repairCost = 200;
         public float repairAmount = 800f;
         public int maxRepairsPerWave = 2;
@@ -319,9 +319,9 @@ namespace Game2.Core
                     kind = EnemyKind.Normal,
                     displayName = "Quái thường",
                     maxHp = 330f,
-                    moveSpeed = 1.25f,
-                    wallDamage = 88f,
-                    attackInterval = 1.05f,
+                    moveSpeed = 1.32f,
+                    wallDamage = 36f,
+                    attackInterval = 1.22f,
                     goldReward = 8
                 },
                 new EnemyStatDef
@@ -330,9 +330,9 @@ namespace Game2.Core
                     kind = EnemyKind.Fast,
                     displayName = "Quái nhanh",
                     maxHp = 215f,
-                    moveSpeed = 2.05f,
-                    wallDamage = 78f,
-                    attackInterval = 0.80f,
+                    moveSpeed = 2.18f,
+                    wallDamage = 31f,
+                    attackInterval = 0.94f,
                     goldReward = 8
                 },
                 new EnemyStatDef
@@ -340,10 +340,10 @@ namespace Game2.Core
                     enemyId = "en_armor",
                     kind = EnemyKind.Armor,
                     displayName = "Quái giáp",
-                    maxHp = 940f,
-                    moveSpeed = 0.82f,
-                    wallDamage = 135f,
-                    attackInterval = 1.30f,
+                    maxHp = 960f,
+                    moveSpeed = 0.90f,
+                    wallDamage = 50f,
+                    attackInterval = 1.45f,
                     goldReward = 13,
                     towerDamageMultiplier = 0.65f
                 },
@@ -352,10 +352,10 @@ namespace Game2.Core
                     enemyId = "en_shield",
                     kind = EnemyKind.Shield,
                     displayName = "Quái khiên",
-                    maxHp = 520f,
-                    moveSpeed = 1.02f,
-                    wallDamage = 120f,
-                    attackInterval = 1.15f,
+                    maxHp = 540f,
+                    moveSpeed = 1.14f,
+                    wallDamage = 45f,
+                    attackInterval = 1.30f,
                     goldReward = 14,
                     requiresGreatForShield = true
                 },
@@ -365,9 +365,9 @@ namespace Game2.Core
                     kind = EnemyKind.Explosive,
                     displayName = "Quái nổ",
                     maxHp = 260f,
-                    moveSpeed = 1.32f,
-                    wallDamage = 180f,
-                    attackInterval = 0.95f,
+                    moveSpeed = 1.38f,
+                    wallDamage = 62f,
+                    attackInterval = 1.10f,
                     goldReward = 11,
                     explodesOnGreatKill = true,
                     explosionDamage = 260f,
@@ -378,24 +378,25 @@ namespace Game2.Core
                     enemyId = "en_boss_dragon",
                     kind = EnemyKind.Boss,
                     displayName = "Boss Rồng Tối",
-                    maxHp = 9600f,
-                    moveSpeed = 0.56f,
-                    wallDamage = 280f,
-                    attackInterval = 1.50f,
+                    maxHp = 10800f,
+                    moveSpeed = 0.58f,
+                    wallDamage = 112f,
+                    attackInterval = 1.90f,
                     goldReward = 100,
+                    towerDamageMultiplier = 0.50f,
                     weakpointGreatMultiplier = 2.0f,
                     weakpointHitsToStun = 3,
-                    stunDuration = 2.2f
+                    stunDuration = 2.4f
                 },
                 new EnemyStatDef
                 {
                     enemyId = "en_webber",
                     kind = EnemyKind.Webber,
                     displayName = "Nhện Bịt Tháp",
-                    maxHp = 390f,
-                    moveSpeed = 1.15f,
-                    wallDamage = 90f,
-                    attackInterval = 1.2f,
+                    maxHp = 400f,
+                    moveSpeed = 1.24f,
+                    wallDamage = 34f,
+                    attackInterval = 1.35f,
                     goldReward = 14,
                     websTower = true
                 },
@@ -404,10 +405,10 @@ namespace Game2.Core
                     enemyId = "en_jammer",
                     kind = EnemyKind.Jammer,
                     displayName = "Quái Nhiễu Nhịp",
-                    maxHp = 410f,
-                    moveSpeed = 1.00f,
-                    wallDamage = 95f,
-                    attackInterval = 1.3f,
+                    maxHp = 420f,
+                    moveSpeed = 1.06f,
+                    wallDamage = 38f,
+                    attackInterval = 1.45f,
                     goldReward = 15,
                     jamsRhythm = true
                 },
@@ -416,10 +417,10 @@ namespace Game2.Core
                     enemyId = "en_rhythm_armor",
                     kind = EnemyKind.RhythmArmor,
                     displayName = "Giáp Nhịp",
-                    maxHp = 720f,
-                    moveSpeed = 0.85f,
-                    wallDamage = 130f,
-                    attackInterval = 1.25f,
+                    maxHp = 750f,
+                    moveSpeed = 0.94f,
+                    wallDamage = 46f,
+                    attackInterval = 1.40f,
                     goldReward = 16,
                     towerDamageMultiplier = 0.45f,
                     rhythmArmorOnlyGreat = true
@@ -429,10 +430,10 @@ namespace Game2.Core
                     enemyId = "en_drummer",
                     kind = EnemyKind.Drummer,
                     displayName = "Quái Trống",
-                    maxHp = 480f,
-                    moveSpeed = 0.90f,
-                    wallDamage = 85f,
-                    attackInterval = 1.4f,
+                    maxHp = 500f,
+                    moveSpeed = 0.98f,
+                    wallDamage = 36f,
+                    attackInterval = 1.55f,
                     goldReward = 15,
                     hasteDrummer = true
                 },
@@ -441,15 +442,15 @@ namespace Game2.Core
                     enemyId = "en_bomb",
                     kind = EnemyKind.CountdownBomb,
                     displayName = "Bom Đếm Ngược",
-                    maxHp = 320f,
-                    moveSpeed = 1.18f,
-                    wallDamage = 320f,
-                    attackInterval = 1.0f,
+                    maxHp = 330f,
+                    moveSpeed = 1.22f,
+                    wallDamage = 105f,
+                    attackInterval = 1.15f,
                     goldReward = 14,
                     explodesOnGreatKill = true,
                     explosionDamage = 320f,
                     explosionRadiusNorm = 0.22f,
-                    countdownBeats = 3
+                    countdownBeats = 4
                 }
             };
 
@@ -482,7 +483,7 @@ namespace Game2.Core
                     blastRadiusNorm = 0.13f,
                     level2Cost = 260,
                     level2DamageMult = 1.35f,
-                    level3Cost = 400,
+                    level3Cost = 430,
                     level3BlastMult = 1.30f,
                     level3Knockback = 0.08f
                 },
@@ -492,16 +493,16 @@ namespace Game2.Core
                     kind = TowerKind.Ice,
                     displayName = "Tháp Băng",
                     buildCost = 230,
-                    baseDamage = 32f,
-                    fireRate = 1.45f,
+                    baseDamage = 30f,
+                    fireRate = 1.28f,
                     rangeNorm = 0.62f,
                     blastRadiusNorm = 0.09f,
                     level2Cost = 230,
                     level2DamageMult = 1.35f,
-                    level3Cost = 360,
+                    level3Cost = 390,
                     level3BlastMult = 1.25f,
-                    slowFactor = 0.55f,
-                    hitsToFreeze = 3
+                    slowFactor = 0.64f,
+                    hitsToFreeze = 4
                 },
                 new TowerStatDef
                 {
@@ -509,14 +510,14 @@ namespace Game2.Core
                     kind = TowerKind.Lightning,
                     displayName = "Tháp Sét",
                     buildCost = 250,
-                    baseDamage = 44f,
-                    fireRate = 1.15f,
+                    baseDamage = 38f,
+                    fireRate = 1.08f,
                     rangeNorm = 0.64f,
                     blastRadiusNorm = 0.0f,
                     level2Cost = 250,
                     level2DamageMult = 1.35f,
-                    level3Cost = 390,
-                    lightningBounces = 4
+                    level3Cost = 420,
+                    lightningBounces = 3
                 }
             };
 
@@ -526,27 +527,27 @@ namespace Game2.Core
                 {
                     waveNumber = 1,
                     label = "Đợt 1 - Làm quen nhịp",
-                    spawnIntervalMin = 0.92f,
-                    spawnIntervalMax = 1.22f,
-                    goldWeight = 0.8f,
+                    spawnIntervalMin = 0.96f,
+                    spawnIntervalMax = 1.26f,
+                    goldWeight = 1.00f,
                     waveClearBonus = 20,
                     entries = new List<WaveEntry>
                     {
-                        new WaveEntry { kind = EnemyKind.Normal, count = 24 }
+                        new WaveEntry { kind = EnemyKind.Normal, count = 22 }
                     }
                 },
                 new WaveDef
                 {
                     waveNumber = 2,
                     label = "Đợt 2 - Quái nhanh & Phách Cấm",
-                    spawnIntervalMin = 0.85f,
+                    spawnIntervalMin = 0.88f,
                     spawnIntervalMax = 1.18f,
-                    goldWeight = 1.0f,
-                    waveClearBonus = 25,
+                    goldWeight = 0.86f,
+                    waveClearBonus = 20,
                     entries = new List<WaveEntry>
                     {
-                        new WaveEntry { kind = EnemyKind.Normal, count = 18 },
-                        new WaveEntry { kind = EnemyKind.Fast, count = 18 },
+                        new WaveEntry { kind = EnemyKind.Normal, count = 14 },
+                        new WaveEntry { kind = EnemyKind.Fast, count = 15 },
                         new WaveEntry { kind = EnemyKind.Webber, count = 3 }
                     }
                 },
@@ -554,14 +555,14 @@ namespace Game2.Core
                 {
                     waveNumber = 3,
                     label = "Đợt 3 - Giáp, Khiên & Giữ-Thả",
-                    spawnIntervalMin = 0.84f,
-                    spawnIntervalMax = 1.16f,
-                    goldWeight = 1.0f,
-                    waveClearBonus = 30,
+                    spawnIntervalMin = 0.82f,
+                    spawnIntervalMax = 1.10f,
+                    goldWeight = 0.72f,
+                    waveClearBonus = 25,
                     entries = new List<WaveEntry>
                     {
-                        new WaveEntry { kind = EnemyKind.Normal, count = 16 },
-                        new WaveEntry { kind = EnemyKind.Armor, count = 7 },
+                        new WaveEntry { kind = EnemyKind.Normal, count = 14 },
+                        new WaveEntry { kind = EnemyKind.Armor, count = 6 },
                         new WaveEntry { kind = EnemyKind.Shield, count = 8 },
                         new WaveEntry { kind = EnemyKind.RhythmArmor, count = 5 },
                         new WaveEntry { kind = EnemyKind.Jammer, count = 3, isElite = true, affix1 = EnemyAffix.BeatJam }
@@ -571,15 +572,15 @@ namespace Game2.Core
                 {
                     waveNumber = 4,
                     label = "Đợt 4 - Nổ dây chuyền & Bom Parry",
-                    spawnIntervalMin = 0.80f,
-                    spawnIntervalMax = 1.12f,
-                    goldWeight = 1.1f,
-                    waveClearBonus = 35,
+                    spawnIntervalMin = 0.76f,
+                    spawnIntervalMax = 1.04f,
+                    goldWeight = 0.56f,
+                    waveClearBonus = 25,
                     entries = new List<WaveEntry>
                     {
-                        new WaveEntry { kind = EnemyKind.Fast, count = 18 },
-                        new WaveEntry { kind = EnemyKind.Explosive, count = 12 },
-                        new WaveEntry { kind = EnemyKind.CountdownBomb, count = 6 },
+                        new WaveEntry { kind = EnemyKind.Fast, count = 16 },
+                        new WaveEntry { kind = EnemyKind.Explosive, count = 10 },
+                        new WaveEntry { kind = EnemyKind.CountdownBomb, count = 5 },
                         new WaveEntry { kind = EnemyKind.Shield, count = 8 },
                         new WaveEntry { kind = EnemyKind.Webber, count = 3, isElite = true, affix1 = EnemyAffix.MissPunish }
                     }
@@ -588,17 +589,17 @@ namespace Game2.Core
                 {
                     waveNumber = 5,
                     label = "Đợt 5 - Hỗn hợp & Thủ Lĩnh",
-                    spawnIntervalMin = 0.78f,
-                    spawnIntervalMax = 1.08f,
-                    goldWeight = 1.2f,
-                    waveClearBonus = 40,
+                    spawnIntervalMin = 0.74f,
+                    spawnIntervalMax = 1.00f,
+                    goldWeight = 0.46f,
+                    waveClearBonus = 30,
                     entries = new List<WaveEntry>
                     {
-                        new WaveEntry { kind = EnemyKind.Normal, count = 18 },
-                        new WaveEntry { kind = EnemyKind.Fast, count = 16 },
-                        new WaveEntry { kind = EnemyKind.Armor, count = 7 },
+                        new WaveEntry { kind = EnemyKind.Normal, count = 14 },
+                        new WaveEntry { kind = EnemyKind.Fast, count = 14 },
+                        new WaveEntry { kind = EnemyKind.Armor, count = 6 },
                         new WaveEntry { kind = EnemyKind.Shield, count = 7 },
-                        new WaveEntry { kind = EnemyKind.Explosive, count = 6 },
+                        new WaveEntry { kind = EnemyKind.Explosive, count = 5 },
                         new WaveEntry { kind = EnemyKind.Drummer, count = 3 },
                         new WaveEntry { kind = EnemyKind.RhythmArmor, count = 2, isChieftain = true, affix1 = EnemyAffix.RhythmArmor, affix2 = EnemyAffix.HasteAura }
                     }
@@ -608,18 +609,18 @@ namespace Game2.Core
                     waveNumber = 6,
                     label = "Đợt 6 - Boss Rồng Tối",
                     spawnIntervalMin = 0.86f,
-                    spawnIntervalMax = 1.22f,
-                    goldWeight = 1.4f,
+                    spawnIntervalMax = 1.16f,
+                    goldWeight = 0.25f,
                     waveClearBonus = 0,
                     entries = new List<WaveEntry>
                     {
                         new WaveEntry { kind = EnemyKind.Boss, count = 1 },
-                        new WaveEntry { kind = EnemyKind.Normal, count = 18 },
-                        new WaveEntry { kind = EnemyKind.Fast, count = 14 },
-                        new WaveEntry { kind = EnemyKind.Armor, count = 6 },
-                        new WaveEntry { kind = EnemyKind.Shield, count = 6 },
-                        new WaveEntry { kind = EnemyKind.Webber, count = 3 },
-                        new WaveEntry { kind = EnemyKind.CountdownBomb, count = 5 }
+                        new WaveEntry { kind = EnemyKind.Normal, count = 14 },
+                        new WaveEntry { kind = EnemyKind.Fast, count = 12 },
+                        new WaveEntry { kind = EnemyKind.Armor, count = 4 },
+                        new WaveEntry { kind = EnemyKind.Shield, count = 4 },
+                        new WaveEntry { kind = EnemyKind.Webber, count = 2 },
+                        new WaveEntry { kind = EnemyKind.CountdownBomb, count = 3 }
                     }
                 }
             };

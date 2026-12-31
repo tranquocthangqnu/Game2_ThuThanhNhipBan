@@ -106,7 +106,7 @@ namespace Game2.Core
             }
             if (hasArmorShred)
             {
-                dmg *= 1.30f;
+                dmg *= 1.25f;
             }
             if (isFrozen && grade == RhythmGrade.Great)
             {
@@ -149,14 +149,15 @@ namespace Game2.Core
 
             // Great: smart high-value target lock
             float score = yPos * 10f;
-            if (kind == EnemyKind.Boss && bossWeakpointOrParry) score += 85f;
+            if (kind == EnemyKind.Boss && bossWeakpointOrParry) score += 98f;
+            else if (yPos >= 2.5f) score += 90f;
             else if (websTower || kind == EnemyKind.Webber) score += 65f;
+            else if (kind == EnemyKind.Boss) score += 72f;
             else if (yPos >= 1.5f) score += 50f;
             else if (kind == EnemyKind.Jammer || kind == EnemyKind.CountdownBomb || kind == EnemyKind.Drummer) score += 42f;
             else if (isEliteOrChieftain) score += 34f;
             else if (hasShield) score += 26f;
             else if (kind == EnemyKind.Explosive) score += 18f;
-            else if (kind == EnemyKind.Boss) score += 30f;
             return score;
         }
 

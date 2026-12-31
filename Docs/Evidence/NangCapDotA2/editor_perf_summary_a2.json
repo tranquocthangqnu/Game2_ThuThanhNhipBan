@@ -1,0 +1,8 @@
+{
+  "environment": "Unity Editor 6000.7.0f1 (NOT real Android)",
+  "warmupMs": 864.75,
+  "playToLobbyMs": 1288.65,
+  "playToFirstEnemyMs": 19.58,
+  "wave1_5s": {"fps":59.8,"avgMs":16.71,"p95Ms":16.70,"maxMs":27.65},
+  "heavy_horde_boss_ult": {"fps":58.7,"avgMs":17.04,"p95Ms":16.74,"maxMs":111.44,"maxFrame":95,"maxTimeSec":1.68,"gcDeltaKb":176.0,"maxEnemies":27,"maxBullets":3,"maxParticles":110}
+}

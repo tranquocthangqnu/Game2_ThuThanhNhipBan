@@ -93,12 +93,16 @@ namespace Game2.Gameplay
 
         private readonly List<EnemyUnit> _enemyPool = new List<EnemyUnit>();
         private readonly List<EnemyUnit> _activeEnemiesCache = new List<EnemyUnit>(32);
+        private readonly List<EnemyLabelCandidate> _labelCandidates = new List<EnemyLabelCandidate>(32);
+        private readonly List<int> _selectedLabelIndices = new List<int>(4);
         private readonly List<ProjectileUnit> _bulletPool = new List<ProjectileUnit>();
         private readonly List<FxUnit> _fxPool = new List<FxUnit>();
         private readonly List<ParticleUnit> _particlePool = new List<ParticleUnit>();
         private readonly List<DamagePopup> _popupPool = new List<DamagePopup>();
         public readonly TowerSlotView[] Towers = new TowerSlotView[2];
         public IReadOnlyList<EnemyUnit> EnemyPool => _enemyPool;
+        public int ActiveEnemyLabelCount { get; private set; }
+        private int _lastBossStunTenths = -1;
 
         private Sprite _whitePixelSprite;
         private Sprite _circleSprite;
@@ -312,11 +316,34 @@ namespace Game2.Gameplay
                 pedSr.color = new Color(0.18f, 0.24f, 0.32f, 0.72f);
                 pedSr.sortingOrder = 11;
 
+                var rimGo = new GameObject($"TowerPedestalRim_{i}");
+                rimGo.transform.SetParent(_root, false);
+                rimGo.transform.position = slotPositions[i] + new Vector3(0f, -0.04f, 0f);
+                rimGo.transform.localScale = new Vector3(1.36f, 0.44f, 1f);
+                var rimSr = rimGo.AddComponent<SpriteRenderer>();
+                rimSr.sprite = _ringThickSprite;
+                rimSr.color = new Color(0.35f, 0.90f, 1f, 0f);
+                rimSr.sortingOrder = 12;
+
                 var go = new GameObject($"TowerSlot_{i}");
                 go.transform.SetParent(_root, false);
                 go.transform.position = slotPositions[i];
                 var sr = go.AddComponent<SpriteRenderer>();
-                sr.sortingOrder = 12;
+                sr.sortingOrder = 13;
+
+                var badgeGo = new GameObject("ElementBadge");
+                badgeGo.transform.SetParent(go.transform, false);
+                badgeGo.transform.localPosition = new Vector3(0f, 3.85f, 0f);
+                var badgeTmp = badgeGo.AddComponent<TMPro.TextMeshPro>();
+                VietnameseFontHelper.ApplyTo(badgeTmp);
+                badgeTmp.fontSize = 3.8f;
+                badgeTmp.fontStyle = TMPro.FontStyles.Bold;
+                badgeTmp.alignment = TMPro.TextAlignmentOptions.Center;
+                badgeTmp.outlineWidth = 0.28f;
+                badgeTmp.outlineColor = Color.black;
+                badgeTmp.sortingOrder = 24;
+                badgeTmp.rectTransform.sizeDelta = new Vector2(1.8f, 0.8f);
+                badgeGo.SetActive(false);
 
                 var muzzleGo = new GameObject("Muzzle");
                 muzzleGo.transform.SetParent(go.transform, false);
@@ -346,6 +373,8 @@ namespace Game2.Gameplay
                     Sr = sr,
                     Muzzle = mSr,
                     Pedestal = pedSr,
+                    PedestalRim = rimSr,
+                    ElementBadgeTmp = badgeTmp,
                     WebOverlay = webSr
                 };
             }
@@ -810,9 +839,12 @@ namespace Game2.Gameplay
                 t.Sr.sprite = null;
                 t.Sr.enabled = false;
                 if (t.Pedestal != null) t.Pedestal.color = new Color(0.18f, 0.24f, 0.32f, 0.55f);
+                if (t.PedestalRim != null) t.PedestalRim.color = new Color(1f, 1f, 1f, 0f);
+                if (t.ElementBadgeTmp != null) t.ElementBadgeTmp.gameObject.SetActive(false);
                 return;
             }
 
+            var theme = TowerSynergyRules.GetVisualTheme(kind);
             t.Sr.enabled = true;
             t.Sr.sprite = kind switch
             {
@@ -825,8 +857,19 @@ namespace Game2.Gameplay
             float baseSc = (kind == TowerKind.Ice || kind == TowerKind.Lightning) ? 0.39f : (kind == TowerKind.MachineGun ? 0.56f : 0.54f);
             float sc = baseSc + level * 0.038f;
             t.Go.transform.localScale = Vector3.one * sc;
-            t.Sr.color = level >= 3 ? new Color(1f, 0.96f, 0.8f) : Color.white;
-            if (t.Pedestal != null) t.Pedestal.color = new Color(0.24f, 0.34f, 0.46f, 0.82f);
+            t.Sr.color = level >= 3 ? new Color(1f, 0.98f, 0.92f) : Color.white;
+            if (t.Pedestal != null)
+                t.Pedestal.color = new Color(theme.PrimaryR * 0.25f, theme.PrimaryG * 0.25f, theme.PrimaryB * 0.25f, 0.88f);
+            if (t.PedestalRim != null)
+                t.PedestalRim.color = new Color(theme.PrimaryR, theme.PrimaryG, theme.PrimaryB, 0.92f);
+            if (t.ElementBadgeTmp != null)
+            {
+                t.ElementBadgeTmp.gameObject.SetActive(true);
+                t.ElementBadgeTmp.text = theme.Symbol;
+                t.ElementBadgeTmp.color = new Color(theme.RimR, theme.RimG, theme.RimB, 1f);
+                t.ElementBadgeTmp.transform.localPosition = new Vector3(0f, (kind == TowerKind.Ice || kind == TowerKind.Lightning) ? 3.88f : 2.35f, 0f);
+            }
+            t.AmbientParticleTimer = 0.2f;
         }
 
         public void SetRhythmVisualState(BeatNoteKind noteKind, bool fever, bool sweetSpot)
@@ -1127,19 +1170,35 @@ namespace Game2.Gameplay
 
         public void ShowCalloutText(Vector3 pos, string text, Color color, float yOffset = 1.65f)
         {
+            // Keep at most 1 callout popup active so battlefield labels never stack!
+            for (int i = 0; i < _popupPool.Count; i++)
+            {
+                var o = _popupPool[i];
+                if (o.Active && o.Anchor == null)
+                {
+                    o.Active = false;
+                    o.Go.SetActive(false);
+                }
+            }
+
+            float targetX = Mathf.Clamp(pos.x, -2.8f, 2.8f);
+            float targetY = pos.y + yOffset;
+            if (_judgmentPopupSr != null && _judgmentPopupSr.enabled && Vector2.Distance(new Vector2(targetX, targetY), _judgmentPopupSr.transform.position) < 1.35f)
+                targetY = Mathf.Clamp(_judgmentPopupSr.transform.position.y + 1.45f, 1.4f, 4.2f);
+
             for (int i = 0; i < _popupPool.Count; i++)
             {
                 var p = _popupPool[i];
                 if (p.Active) continue;
                 p.Active = true;
                 p.Age = 0f;
-                p.Duration = 0.85f;
+                p.Duration = 0.78f;
                 p.AccumulatedDamage = 0;
                 p.Anchor = null;
                 p.Tmp.text = text;
-                p.Tmp.fontSize = 5.0f;
+                p.Tmp.fontSize = 4.6f;
                 p.Tmp.color = color;
-                p.Go.transform.position = new Vector3(Mathf.Clamp(pos.x, -3.0f, 3.0f), pos.y + yOffset, 0f);
+                p.Go.transform.position = new Vector3(targetX, targetY, 0f);
                 p.Go.SetActive(true);
                 return;
             }
@@ -1173,8 +1232,8 @@ namespace Game2.Gameplay
 
                 b.Go.transform.position = start;
                 b.Sr.sprite = Catalog.Get(isIce ? "fx_ice" : (isLightning ? "fx_lightning" : (isCannon ? "fx_explosion" : "fx_bullet")));
-                b.Sr.color = isIce ? new Color(0.45f, 0.94f, 1f)
-                    : (isLightning ? new Color(0.75f, 0.92f, 1f)
+                b.Sr.color = isIce ? new Color(0.28f, 0.96f, 1f)
+                    : (isLightning ? new Color(0.82f, 0.42f, 1f)
                     : (isShrapnel ? new Color(0.65f, 0.96f, 1f)
                     : (fromHero ? (grade == RhythmGrade.Great ? (_isSweetSpotVisual ? new Color(1f, 0.56f, 0.16f) : new Color(1f, 0.92f, 0.35f)) : Color.white)
                     : (isCannon ? new Color(1f, 0.65f, 0.2f) : new Color(0.75f, 0.95f, 1f)))));
@@ -1468,10 +1527,13 @@ namespace Game2.Gameplay
             // Hide tiny tower tick numbers so battlefield stays clean; show big hits / Great / Crits
             if (!isImportant && dmg < 75) return;
 
+            int activeDmgPopups = 0;
             for (int i = 0; i < _popupPool.Count; i++)
             {
                 var p = _popupPool[i];
-                if (p.Active && p.Anchor == enemy && p.Age < 0.28f)
+                if (!p.Active || p.Anchor == null) continue;
+                activeDmgPopups++;
+                if (p.Anchor == enemy && p.Age < 0.28f)
                 {
                     p.AccumulatedDamage += dmg;
                     p.Tmp.text = p.AccumulatedDamage.ToString();
@@ -1479,6 +1541,12 @@ namespace Game2.Gameplay
                     return;
                 }
             }
+            if (activeDmgPopups >= 4) return;
+
+            Vector3 basePos = enemy.Go.transform.position + new Vector3(0f, 1.38f, 0f);
+            basePos.y = Mathf.Max(basePos.y, -3.5f);
+            if (_judgmentPopupSr != null && _judgmentPopupSr.enabled && Vector2.Distance(basePos, _judgmentPopupSr.transform.position) < 0.95f)
+                return;
 
             for (int i = 0; i < _popupPool.Count; i++)
             {
@@ -1486,15 +1554,12 @@ namespace Game2.Gameplay
                 if (p.Active) continue;
                 p.Active = true;
                 p.Age = 0f;
-                p.Duration = 0.60f;
+                p.Duration = 0.55f;
                 p.AccumulatedDamage = dmg;
                 p.Anchor = enemy;
                 p.Tmp.text = dmg.ToString();
-                p.Tmp.fontSize = 5.4f;
+                p.Tmp.fontSize = 5.0f;
                 p.Tmp.color = color;
-
-                Vector3 basePos = enemy.Go.transform.position + new Vector3(0f, 1.38f, 0f);
-                basePos.y = Mathf.Max(basePos.y, -3.5f);
                 int nearCount = 0;
                 for (int k = 0; k < _popupPool.Count; k++)
                 {
@@ -1584,7 +1649,7 @@ namespace Game2.Gameplay
                 if (_heroIdleFrames[fi] != null) _heroSr.sprite = _heroIdleFrames[fi];
             }
 
-            // Tower recoil recovery + BPM bounce + web overlay
+            // Tower recoil recovery + BPM bounce + elemental ambient sparks + web overlay
             for (int i = 0; i < Towers.Length; i++)
             {
                 var t = Towers[i];
@@ -1600,6 +1665,26 @@ namespace Game2.Gameplay
                 {
                     t.Go.transform.position = t.BasePos + Vector3.up * (bpmPulse * 0.7f);
                     if (t.Muzzle != null) t.Muzzle.enabled = false;
+                }
+
+                if (isBattleActive && !IsLowQuality && !_reduceMotionParticles && (t.Kind == TowerKind.Ice || t.Kind == TowerKind.Lightning) && t.Level > 0)
+                {
+                    t.AmbientParticleTimer -= dt;
+                    if (t.AmbientParticleTimer <= 0f)
+                    {
+                        bool isIce = t.Kind == TowerKind.Ice;
+                        t.AmbientParticleTimer = isIce ? 0.55f : 0.48f;
+                        Vector3 spPos = t.BasePos + new Vector3(UnityEngine.Random.Range(-0.42f, 0.42f), UnityEngine.Random.Range(0.55f, 1.15f), 0f);
+                        if (isIce)
+                        {
+                            SpawnParticle(_starSprite, spPos, new Vector3(UnityEngine.Random.Range(-0.18f, 0.18f), -0.42f, 0f), 0.55f, Vector3.one * 0.16f, Vector3.one * 0.04f, new Color(0.68f, 0.98f, 1f, 0.92f), new Color(0.30f, 0.90f, 1f, 0f), 22, 0.4f, 120f);
+                        }
+                        else
+                        {
+                            SpawnParticle(_beamSprite, spPos, new Vector3(UnityEngine.Random.Range(-0.45f, 0.45f), UnityEngine.Random.Range(0.15f, 0.65f), 0f), 0.24f, new Vector3(0.36f, 0.09f, 1f), new Vector3(0.10f, 0.04f, 1f), new Color(1f, 0.88f, 0.30f, 0.96f), new Color(0.76f, 0.34f, 1f, 0f), 22, 1.5f, 0f);
+                            OrientLastSpawnedParticle(UnityEngine.Random.Range(0f, 360f));
+                        }
+                    }
                 }
             }
 
@@ -1802,7 +1887,74 @@ namespace Game2.Gameplay
                 _rhythmRingRoot.position = _lastRingPos - _rootShakeOffset;
             if (_cam != null) _cam.transform.position = _camBasePos;
 
+            RefreshEnemyStatusLabels(isBattleActive);
             RecountActive();
+        }
+
+        private void RefreshEnemyStatusLabels(bool isBattleActive)
+        {
+            ActiveEnemyLabelCount = 0;
+            if (!isBattleActive)
+            {
+                for (int i = 0; i < _enemyPool.Count; i++)
+                {
+                    var u = _enemyPool[i];
+                    if (u.SpecialBadgeTmp != null && u.SpecialBadgeTmp.gameObject.activeSelf)
+                        u.SpecialBadgeTmp.gameObject.SetActive(false);
+                }
+                return;
+            }
+
+            _labelCandidates.Clear();
+            for (int i = 0; i < _enemyPool.Count; i++)
+            {
+                var e = _enemyPool[i];
+                if (!e.Active || e.SpecialBadgeTmp == null) continue;
+                float ly = e.Go.transform.position.y + 1.98f * e.Go.transform.localScale.y;
+                _labelCandidates.Add(new EnemyLabelCandidate(
+                    i, e.X, ly, e.Def.kind, e.IsElite, e.IsChieftain, e.BombBeatsLeft, e.WebGreatHitsLeft > 0));
+            }
+
+            bool judgeActive = _judgmentPopupSr != null && _judgmentPopupSr.enabled;
+            Vector3 judgePos = judgeActive ? _judgmentPopupSr.transform.position : _lastRingPos;
+            FloatingLabelRules.SelectVisibleLabels(
+                _labelCandidates,
+                judgePos.x,
+                judgePos.y,
+                judgeActive,
+                _selectedLabelIndices);
+
+            // Hide all first
+            for (int i = 0; i < _enemyPool.Count; i++)
+            {
+                var e = _enemyPool[i];
+                if (e.SpecialBadgeTmp != null && e.SpecialBadgeTmp.gameObject.activeSelf)
+                    e.SpecialBadgeTmp.gameObject.SetActive(false);
+            }
+
+            for (int s = 0; s < _selectedLabelIndices.Count; s++)
+            {
+                var c = _labelCandidates[_selectedLabelIndices[s]];
+                var e = _enemyPool[c.Index];
+                string txt = FloatingLabelRules.GetCompactLabel(c, out _);
+                if (string.IsNullOrEmpty(txt) || e.SpecialBadgeTmp == null) continue;
+
+                e.SpecialBadgeTmp.gameObject.SetActive(true);
+                if (e.LastSpecialBadgeText != txt)
+                {
+                    e.LastSpecialBadgeText = txt;
+                    e.SpecialBadgeTmp.text = txt;
+                }
+                e.SpecialBadgeTmp.color = c.Kind == EnemyKind.CountdownBomb
+                    ? (c.BombBeatsLeft <= 1 ? new Color(1f, 0.92f, 0.18f) : new Color(1f, 0.45f, 0.22f))
+                    : (c.Kind == EnemyKind.Webber ? Color.white
+                    : (c.IsChieftain ? new Color(1f, 0.72f, 0.20f)
+                    : (c.IsElite ? new Color(1f, 0.92f, 0.30f)
+                    : (c.Kind == EnemyKind.RhythmArmor ? new Color(0.70f, 0.92f, 1f)
+                    : (c.Kind == EnemyKind.Jammer ? new Color(1f, 0.42f, 0.86f)
+                    : new Color(1f, 0.72f, 0.24f))))));
+                ActiveEnemyLabelCount++;
+            }
         }
 
         public void UpdateBossTelegraphVisual(EnemyUnit boss, bool telegraphActive, float progress01, bool stunned, float stunRemaining, float animTime)
@@ -1837,7 +1989,14 @@ namespace Game2.Gameplay
                         }
                     }
                     if (boss.BossStunLabel != null)
-                        boss.BossStunLabel.text = $"⚡ CHOÁNG {stunRemaining:0.0}s";
+                    {
+                        int tenths = Mathf.CeilToInt(stunRemaining * 10f);
+                        if (tenths != _lastBossStunTenths)
+                        {
+                            _lastBossStunTenths = tenths;
+                            boss.BossStunLabel.text = $"⚡ CHOÁNG {tenths * 0.1f:0.0}s";
+                        }
+                    }
                 }
                 // Gentle warm-gold tint keeps dragon purple body & wings vivid
                 boss.Body.color = new Color(1f, 0.94f, 0.80f, 1f);
@@ -1947,43 +2106,7 @@ namespace Game2.Gameplay
                 e.EliteRim.color = e.IsChieftain ? new Color(1f, 0.56f, 0.14f, 0.96f) : new Color(1f, 0.88f, 0.18f, 0.92f);
             }
             if (e.CrownBadge != null) e.CrownBadge.enabled = e.IsChieftain;
-            if (e.SpecialBadgeTmp != null)
-            {
-                if (e.Def.kind == EnemyKind.CountdownBomb && e.BombBeatsLeft > 0)
-                {
-                    e.SpecialBadgeTmp.gameObject.SetActive(true);
-                    e.SpecialBadgeTmp.text = $"{e.BombBeatsLeft}";
-                    e.SpecialBadgeTmp.color = e.BombBeatsLeft <= 1 ? new Color(1f, 0.92f, 0.18f) : new Color(1f, 0.45f, 0.22f);
-                }
-                else if (e.Def.kind == EnemyKind.Webber && e.WebGreatHitsLeft > 0)
-                {
-                    e.SpecialBadgeTmp.gameObject.SetActive(true);
-                    e.SpecialBadgeTmp.text = $"TƠ {e.WebGreatHitsLeft}";
-                    e.SpecialBadgeTmp.color = Color.white;
-                }
-                else if (e.Def.kind == EnemyKind.RhythmArmor)
-                {
-                    e.SpecialBadgeTmp.gameObject.SetActive(true);
-                    e.SpecialBadgeTmp.text = "GIÁP NHỊP";
-                    e.SpecialBadgeTmp.color = new Color(0.75f, 0.90f, 1f);
-                }
-                else if (e.Def.kind == EnemyKind.Jammer)
-                {
-                    e.SpecialBadgeTmp.gameObject.SetActive(true);
-                    e.SpecialBadgeTmp.text = "NHIỄU";
-                    e.SpecialBadgeTmp.color = new Color(1f, 0.42f, 0.86f);
-                }
-                else if (e.Def.kind == EnemyKind.Drummer)
-                {
-                    e.SpecialBadgeTmp.gameObject.SetActive(true);
-                    e.SpecialBadgeTmp.text = "TRỐNG";
-                    e.SpecialBadgeTmp.color = new Color(1f, 0.72f, 0.24f);
-                }
-                else
-                {
-                    e.SpecialBadgeTmp.gameObject.SetActive(false);
-                }
-            }
+            // Enemy status text badges are now strictly filtered in RefreshEnemyStatusLabels() (max 2, zero overlap)!
 
             int order = Mathf.Clamp(Mathf.RoundToInt((10f - e.Y) * 2f), 2, 24);
             e.Body.sortingOrder = order;

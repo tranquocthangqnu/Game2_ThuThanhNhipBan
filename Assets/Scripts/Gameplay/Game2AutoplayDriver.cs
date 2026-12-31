@@ -314,7 +314,7 @@ namespace Game2.Gameplay
             bool energyReady = _gm.UltEnergy != null && _gm.UltEnergy.IsReady;
             if (energyReady && engageAlive >= 4 || (energyReady && _gm.BossActive))
             {
-                if (_policy.ShouldUseTrueUltimate(true, _gm.Chain.CanUseUltimate, _gm.BossActive, engageAlive))
+                if (_policy.ShouldUseTrueUltimate(true, _gm.Chain.CanUseUltimate, _gm.BossActive, engageAlive, _gm.Chain.CurrentChain))
                 {
                     if (_gm.TryCastTrueUltimate(0.45f))
                     {

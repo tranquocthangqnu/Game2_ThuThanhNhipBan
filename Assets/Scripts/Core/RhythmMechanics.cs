@@ -28,6 +28,7 @@ namespace Game2.Core
     {
         private readonly Dictionary<int, BeatNoteKind> _notes = new Dictionary<int, BeatNoteKind>();
         private readonly HashSet<int> _resolved = new HashSet<int>();
+        private readonly List<int> _expiredScratch = new List<int>(8);
         private int _lastForbiddenCycle = -100;
         private int _lastHoldEndCycle = -100;
         private int _activeParryCycle = -1;
@@ -108,11 +109,13 @@ namespace Game2.Core
                 return false; // Already have one active parry; avoid clutter
             }
 
-            for (int c = minCycle; c <= minCycle + 5; c++)
+            for (int c = minCycle; c <= minCycle + 3; c++)
             {
                 var k = GetNoteKind(c);
-                if (k == BeatNoteKind.Normal || k == BeatNoteKind.Forbidden)
+                if (k != BeatNoteKind.LastStandGold)
                 {
+                    if (k == BeatNoteKind.HoldStart && _notes.TryGetValue(c + 2, out var rel) && rel == BeatNoteKind.HoldRelease)
+                        _notes.Remove(c + 2);
                     _notes[c] = BeatNoteKind.Parry;
                     _resolved.Remove(c);
                     _activeParryCycle = c;
@@ -166,18 +169,15 @@ namespace Game2.Core
         /// <summary>Returns cycles that have expired Forbidden notes so caller can award resist bonus.</summary>
         public int CollectExpiredForbidden(int passedCycleIndex)
         {
-            int count = 0;
-            var toMark = new List<int>();
+            _expiredScratch.Clear();
             foreach (var kv in _notes)
             {
                 if (kv.Value == BeatNoteKind.Forbidden && kv.Key < passedCycleIndex && !_resolved.Contains(kv.Key))
-                    toMark.Add(kv.Key);
+                    _expiredScratch.Add(kv.Key);
             }
-            for (int i = 0; i < toMark.Count; i++)
-            {
-                _resolved.Add(toMark[i]);
-                count++;
-            }
+            int count = _expiredScratch.Count;
+            for (int i = 0; i < count; i++)
+                _resolved.Add(_expiredScratch[i]);
             return count;
         }
     }
@@ -193,7 +193,7 @@ namespace Game2.Core
         public bool IsActive { get; private set; }
         public int ActivationCount { get; private set; }
         public float MiniFeverRemaining { get; private set; }
-        public float GoldBonusMult => IsActive ? 1.35f : 1.0f;
+        public float GoldBonusMult => IsActive ? 1.15f : 1.0f;
         public float DamageBonusMult => IsActive ? 1.15f : 1.0f;
 
         public void Reset()
@@ -318,6 +318,7 @@ namespace Game2.Core
 
         public void Reset() => Energy = 0f;
         public void SetEnergyForTest(float v) => Energy = Math.Max(0f, Math.Min(MaxEnergy, v));
+        public void AddEnergy(float amount) => Energy = Math.Min(MaxEnergy, Math.Max(0f, Energy + amount));
 
         public void ApplyGrade(RhythmGrade grade, bool inFever)
         {

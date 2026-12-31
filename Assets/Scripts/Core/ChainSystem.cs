@@ -23,6 +23,8 @@ namespace Game2.Core
         public int GreatCount { get; private set; }
         public int GoodCount { get; private set; }
         public int MissCount { get; private set; }
+        public const int MaxAuxiliaryChainPerMatch = 10;
+        public int AuxiliaryChainEarned { get; private set; }
         public int ConsecutiveMisses { get; private set; }
         public int MissPenalty { get; set; } = 3;
         public int UltimateCost { get; set; } = 50;
@@ -37,12 +39,30 @@ namespace Game2.Core
         {
             CurrentChain = 0;
             BestChain = 0;
+            AuxiliaryChainEarned = 0;
             GreatCount = 0;
             GoodCount = 0;
             MissCount = 0;
             ConsecutiveMisses = 0;
             ActiveTier = MilestoneTier.None;
             TierRemainingSeconds = 0f;
+        }
+
+        /// <summary>
+        /// Grants auxiliary chain (Forbidden resist, Hold-Release, Last Stand) strictly capped per match
+        /// so secondary sources cannot inflate the displayed/accumulated rhythm chain.
+        /// </summary>
+        public int ApplyAuxiliaryChainBonus(int requestedAmount)
+        {
+            if (requestedAmount <= 0) return 0;
+            int remaining = Math.Max(0, MaxAuxiliaryChainPerMatch - AuxiliaryChainEarned);
+            int applied = Math.Min(requestedAmount, remaining);
+            if (applied <= 0) return 0;
+            AuxiliaryChainEarned += applied;
+            CurrentChain += applied;
+            if (CurrentChain > BestChain) BestChain = CurrentChain;
+            RefreshMilestoneFromChain(activateIfHigher: true);
+            return applied;
         }
 
         public void SetChainForTest(int value)
@@ -72,7 +92,7 @@ namespace Game2.Core
                 case RhythmGrade.Great:
                     GreatCount++;
                     ConsecutiveMisses = 0;
-                    CurrentChain += 2;
+                    CurrentChain += (CurrentChain < 20 ? 2 : 1);
                     if (CurrentChain > BestChain) BestChain = CurrentChain;
                     RefreshMilestoneFromChain(activateIfHigher: true);
                     break;
@@ -80,7 +100,7 @@ namespace Game2.Core
                 case RhythmGrade.Good:
                     GoodCount++;
                     ConsecutiveMisses = 0;
-                    CurrentChain += 1;
+                    if (CurrentChain < 40) CurrentChain += 1;
                     if (CurrentChain > BestChain) BestChain = CurrentChain;
                     RefreshMilestoneFromChain(activateIfHigher: true);
                     break;

@@ -8,6 +8,29 @@ namespace Game2.Core
         OverchargedRounds = 3  // Sét + Pháo/Máy
     }
 
+    public readonly struct TowerVisualTheme
+    {
+        public readonly float PrimaryR, PrimaryG, PrimaryB;
+        public readonly float RimR, RimG, RimB;
+        public readonly string Symbol;
+        public readonly string BadgeLabel;
+
+        public TowerVisualTheme(
+            float primaryR, float primaryG, float primaryB,
+            float rimR, float rimG, float rimB,
+            string symbol, string badgeLabel)
+        {
+            PrimaryR = primaryR;
+            PrimaryG = primaryG;
+            PrimaryB = primaryB;
+            RimR = rimR;
+            RimG = rimG;
+            RimB = rimB;
+            Symbol = symbol;
+            BadgeLabel = badgeLabel;
+        }
+    }
+
     public readonly struct TowerSynergyInfo
     {
         public readonly TowerSynergyKind Kind;
@@ -46,7 +69,7 @@ namespace Game2.Core
             bool hasCannon = left == TowerKind.Cannon || right == TowerKind.Cannon || left == TowerKind.MachineGun || right == TowerKind.MachineGun;
 
             if (hasIce && hasLight)
-                return new TowerSynergyInfo(TowerSynergyKind.Superconduct, "SIÊU DẪN", "Giảm 30% giáp + Nổ điện lan");
+                return new TowerSynergyInfo(TowerSynergyKind.Superconduct, "SIÊU DẪN", "Giảm 25% giáp + Nổ điện lan");
             if (hasIce && hasCannon)
                 return new TowerSynergyInfo(TowerSynergyKind.ShatterShrapnel, "MẢNH VỠ", "Pháo tách 3 mảnh băng");
             if (hasLight && hasCannon)
@@ -63,6 +86,17 @@ namespace Game2.Core
             if (grade != RhythmGrade.Great) return false;
             int parity = cycleIndex & 1;
             return (slotIndex == 0 && parity == 1) || (slotIndex == 1 && parity == 0);
+        }
+
+        public static TowerVisualTheme GetVisualTheme(TowerKind kind)
+        {
+            return kind switch
+            {
+                TowerKind.Ice => new TowerVisualTheme(0.25f, 0.92f, 1.00f, 0.78f, 0.98f, 1.00f, "❄", "BĂNG"),
+                TowerKind.Lightning => new TowerVisualTheme(0.74f, 0.36f, 1.00f, 1.00f, 0.86f, 0.24f, "⚡", "SÉT"),
+                TowerKind.Cannon => new TowerVisualTheme(1.00f, 0.58f, 0.16f, 1.00f, 0.84f, 0.26f, "●", "PHÁO"),
+                _ => new TowerVisualTheme(0.70f, 0.78f, 0.90f, 0.85f, 0.90f, 0.95f, "•", "THÁP")
+            };
         }
     }
 }

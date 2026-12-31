@@ -150,6 +150,15 @@ namespace Game2.Gameplay
         private int _prevFpsInt = -1, _prevEnemyCount = -1;
         private int _prevUltNeeded = -1, _prevChainDelta = int.MinValue;
         private string _prevTierStr = null;
+        private int _prevHeatPct = -1;
+        private bool _prevHeatSweet;
+        private string _prevSynergyStr = null;
+        private bool _prevFeverActive, _prevFeverBoss;
+        private bool _prevIntroActive;
+        private string _prevIntroStr = null;
+        private int _prevOnbStep = -1;
+        private int _prevTierTenths = -1;
+        private int _prevUltReadyState = -1;
 
         private bool _built;
 
@@ -433,9 +442,9 @@ namespace Game2.Gameplay
                 bool selC = GM.Save.selectedTowerLeft == TowerKind.Cannon || GM.Save.selectedTowerRight == TowerKind.Cannon;
                 bool selI = GM.Save.selectedTowerLeft == TowerKind.Ice || GM.Save.selectedTowerRight == TowerKind.Ice;
                 bool selL = GM.Save.selectedTowerLeft == TowerKind.Lightning || GM.Save.selectedTowerRight == TowerKind.Lightning;
-                if (_tCannonSelBorder != null) _tCannonSelBorder.color = selC ? new Color(1f, 0.88f, 0.22f, 1f) : new Color(0.32f, 0.42f, 0.56f, 0.55f);
-                if (_tIceSelBorder != null) _tIceSelBorder.color = selI ? new Color(0.35f, 0.94f, 1f, 1f) : new Color(0.32f, 0.42f, 0.56f, 0.55f);
-                if (_tLightSelBorder != null) _tLightSelBorder.color = selL ? new Color(0.62f, 0.78f, 1f, 1f) : new Color(0.32f, 0.42f, 0.56f, 0.55f);
+                if (_tCannonSelBorder != null) _tCannonSelBorder.color = selC ? new Color(1f, 0.62f, 0.16f, 1f) : new Color(0.32f, 0.42f, 0.56f, 0.55f);
+                if (_tIceSelBorder != null) _tIceSelBorder.color = selI ? new Color(0.24f, 0.94f, 1f, 1f) : new Color(0.32f, 0.42f, 0.56f, 0.55f);
+                if (_tLightSelBorder != null) _tLightSelBorder.color = selL ? new Color(0.76f, 0.36f, 1f, 1f) : new Color(0.32f, 0.42f, 0.56f, 0.55f);
 
                 if (_synergyPreviewText != null)
                 {
@@ -509,11 +518,12 @@ namespace Game2.Gameplay
                     _milestoneText.text = $"Mốc: {ms}";
                 }
                 string tierLbl = ChainSystem.GetTierLabel(GM.Chain.ActiveTier);
-                string tierFull = string.IsNullOrEmpty(tierLbl) ? "" : $"{tierLbl} ({GM.Chain.TierRemainingSeconds:0.0}s)";
-                if (tierFull != _prevTierStr)
+                int tierTenths = string.IsNullOrEmpty(tierLbl) ? 0 : Mathf.CeilToInt(GM.Chain.TierRemainingSeconds * 10f);
+                if (tierLbl != _prevTierStr || tierTenths != _prevTierTenths)
                 {
-                    _prevTierStr = tierFull;
-                    _activeTierText.text = tierFull;
+                    _prevTierStr = tierLbl;
+                    _prevTierTenths = tierTenths;
+                    _activeTierText.text = string.IsNullOrEmpty(tierLbl) ? "" : $"{tierLbl} ({tierTenths * 0.1f:0.0}s)";
                 }
                 if (GM.BattleGold != _prevGold)
                 {
@@ -532,9 +542,14 @@ namespace Game2.Gameplay
                         _prevUltNeeded = 0;
                         _ultCostText.text = LocalizationService.T("hud.ult_ready");
                     }
-                    _ultBtn.interactable = true;
-                    _ultBtn.image.color = GM.CanTriggerTrueUltimate ? new Color(1f, 0.78f, 0.35f, 1f) : Color.white;
-                    if (_ultHintText != null) _ultHintText.text = GM.CanTriggerTrueUltimate ? LocalizationService.T("hud.ult_true_hint") : "CHẠM: KHÔNG TRỪ CHUỖI";
+                    int readyState = GM.CanTriggerTrueUltimate ? 2 : 1;
+                    if (readyState != _prevUltReadyState)
+                    {
+                        _prevUltReadyState = readyState;
+                        _ultBtn.interactable = true;
+                        _ultBtn.image.color = readyState == 2 ? new Color(1f, 0.78f, 0.35f, 1f) : Color.white;
+                        if (_ultHintText != null) _ultHintText.text = readyState == 2 ? LocalizationService.T("hud.ult_true_hint") : "CHẠM: KHÔNG TRỪ CHUỖI";
+                    }
                 }
                 else
                 {
@@ -544,49 +559,84 @@ namespace Game2.Gameplay
                         _prevUltNeeded = pct;
                         _ultCostText.text = $"{pct}%";
                     }
-                    _ultBtn.interactable = false;
-                    _ultBtn.image.color = new Color(0.55f, 0.56f, 0.64f, 0.96f);
-                    if (_ultHintText != null) _ultHintText.text = "";
+                    if (_prevUltReadyState != 0)
+                    {
+                        _prevUltReadyState = 0;
+                        _ultBtn.interactable = false;
+                        _ultBtn.image.color = new Color(0.55f, 0.56f, 0.64f, 0.96f);
+                        if (_ultHintText != null) _ultHintText.text = "";
+                    }
                 }
 
-                // Fever / Heat / Synergy / Intro / Onboarding banners
+                // Fever / Heat / Synergy / Intro / Onboarding banners (dirty-checked for zero GC!)
                 if (_heatBarFill != null && GM.WeaponHeat != null)
                 {
                     _heatBarFill.fillAmount = GM.WeaponHeat.Heat01;
-                    _heatBarFill.color = GM.WeaponHeat.IsSweetSpot
-                        ? new Color(1f, 0.52f, 0.12f)
-                        : (GM.WeaponHeat.Heat01 > 0.95f ? new Color(1f, 0.20f, 0.14f) : new Color(0.32f, 0.78f, 1f));
-                }
-                if (_heatText != null && GM.WeaponHeat != null)
-                    _heatText.text = GM.WeaponHeat.IsSweetSpot ? "NHIỆT NGỌT +35%" : $"NHIỆT {Mathf.RoundToInt(GM.WeaponHeat.Heat01 * 100f)}%";
-                if (_feverBanner != null && GM.Fever != null)
-                {
-                    _feverBanner.SetActive(GM.Fever.IsActive);
-                    if (GM.Fever.IsActive)
+                    int hPct = Mathf.RoundToInt(GM.WeaponHeat.Heat01 * 100f);
+                    bool hSweet = GM.WeaponHeat.IsSweetSpot;
+                    if (hPct != _prevHeatPct || hSweet != _prevHeatSweet)
                     {
-                        var fRt = _feverBanner.GetComponent<RectTransform>();
-                        if (GM.BossActive)
-                            SetAnchors(fRt, new Vector2(0.30f, 0.742f), new Vector2(0.70f, 0.778f));
-                        else
-                            SetAnchors(fRt, new Vector2(0.30f, 0.852f), new Vector2(0.70f, 0.888f));
+                        _prevHeatPct = hPct;
+                        _prevHeatSweet = hSweet;
+                        _heatBarFill.color = hSweet
+                            ? new Color(1f, 0.52f, 0.12f)
+                            : (GM.WeaponHeat.Heat01 > 0.95f ? new Color(1f, 0.20f, 0.14f) : new Color(0.32f, 0.78f, 1f));
+                        if (_heatText != null)
+                            _heatText.text = hSweet ? "NHIỆT NGỌT +35%" : $"NHIỆT {hPct}%";
                     }
                 }
-                if (_sweetSpotBadge != null && GM.WeaponHeat != null)
+                if (_feverBanner != null && GM.Fever != null)
+                {
+                    bool fAct = GM.Fever.IsActive;
+                    bool fBoss = GM.BossActive;
+                    if (fAct != _prevFeverActive || fBoss != _prevFeverBoss)
+                    {
+                        _prevFeverActive = fAct;
+                        _prevFeverBoss = fBoss;
+                        _feverBanner.SetActive(fAct);
+                        if (fAct)
+                        {
+                            var fRt = _feverBanner.GetComponent<RectTransform>();
+                            if (fBoss)
+                                SetAnchors(fRt, new Vector2(0.30f, 0.742f), new Vector2(0.70f, 0.778f));
+                            else
+                                SetAnchors(fRt, new Vector2(0.30f, 0.852f), new Vector2(0.70f, 0.888f));
+                        }
+                    }
+                }
+                if (_sweetSpotBadge != null && _sweetSpotBadge.activeSelf)
                     _sweetSpotBadge.SetActive(false); // already displayed clearly inside HeatBox!
                 if (_synergyHudText != null)
-                    _synergyHudText.text = GM.ActiveSynergy.Kind != TowerSynergyKind.None ? $"★ {GM.ActiveSynergy.Title}" : "";
+                {
+                    string synStr = GM.ActiveSynergy.Kind != TowerSynergyKind.None ? $"★ {GM.ActiveSynergy.Title}" : "";
+                    if (synStr != _prevSynergyStr)
+                    {
+                        _prevSynergyStr = synStr;
+                        _synergyHudText.text = synStr;
+                    }
+                }
                 if (_introBanner != null)
                 {
-                    _introBanner.SetActive(GM.IntroBannerTimer > 0f);
-                    if (GM.IntroBannerTimer > 0f && _introBannerText != null)
-                        _introBannerText.text = GM.IntroBannerText;
+                    bool iAct = GM.IntroBannerTimer > 0f;
+                    if (iAct != _prevIntroActive || (iAct && GM.IntroBannerText != _prevIntroStr))
+                    {
+                        _prevIntroActive = iAct;
+                        _prevIntroStr = GM.IntroBannerText;
+                        _introBanner.SetActive(iAct);
+                        if (iAct && _introBannerText != null)
+                            _introBannerText.text = GM.IntroBannerText;
+                    }
                 }
                 if (_onboardingPanel != null)
                 {
-                    bool showOnb = state == GameScreenState.Battle && (GM.OnboardingStep == 1 || GM.OnboardingStep == 2);
-                    _onboardingPanel.SetActive(showOnb);
-                    if (showOnb && _onboardingText != null)
-                        _onboardingText.text = GM.OnboardingStep == 1 ? LocalizationService.T("onb.bubble1") : LocalizationService.T("onb.bubble2");
+                    int onbStep = state == GameScreenState.Battle && (GM.OnboardingStep == 1 || GM.OnboardingStep == 2) ? GM.OnboardingStep : 0;
+                    if (onbStep != _prevOnbStep)
+                    {
+                        _prevOnbStep = onbStep;
+                        _onboardingPanel.SetActive(onbStep != 0);
+                        if (onbStep != 0 && _onboardingText != null)
+                            _onboardingText.text = onbStep == 1 ? LocalizationService.T("onb.bubble1") : LocalizationService.T("onb.bubble2");
+                    }
                 }
 
                 // Distinct Boss HP bar + sub-status strip
@@ -899,27 +949,30 @@ namespace Game2.Gameplay
             var synBar = CreateStyledPanel(p, "SynergyPreview", new Vector2(0.035f, 0.80f), new Vector2(0.965f, 0.885f), new Color(0.08f, 0.22f, 0.40f, 0.96f), new Color(1f, 0.84f, 0.24f, 0.98f));
             _synergyPreviewText = CreateText(synBar, "Txt", "CỘNG HƯỞNG: MẢNH VỠ", 22, new Color(1f, 0.92f, 0.36f), TextAlignmentOptions.Center, new Vector2(0.03f, 0.08f), new Vector2(0.97f, 0.92f), outline: true);
 
-            // 3 Selectable Towers: Pháo, Băng, Sét (pick any 2 — no duplicates!)
-            var cC = CreateStyledPanel(p, "CannonCard", new Vector2(0.025f, 0.34f), new Vector2(0.335f, 0.78f), new Color(0.07f, 0.18f, 0.32f, 0.96f), new Color(1f, 0.84f, 0.24f, 0.95f));
+            // 3 Selectable Towers: Pháo (cam), Băng (cyan/tuyết), Sét (tím-vàng/tia) — pick any 2!
+            var cC = CreateStyledPanel(p, "CannonCard", new Vector2(0.025f, 0.34f), new Vector2(0.335f, 0.78f), new Color(0.14f, 0.12f, 0.14f, 0.96f), new Color(1f, 0.62f, 0.18f, 0.95f));
             _tCannonSelBorder = cC.GetComponent<Image>();
             var cBtn = cC.gameObject.AddComponent<Button>(); cBtn.targetGraphic = _tCannonSelBorder; cBtn.onClick.AddListener(() => GM.ToggleTowerInLoadout(TowerKind.Cannon));
-            CreateSpriteImage(cC, "Img", Catalog.Get("tower_cannon"), new Vector2(0.12f, 0.48f), new Vector2(0.88f, 0.91f), true).raycastTarget = false;
-            _tCannonStats = CreateText(cC, "Stats", "", 18, Color.white, TextAlignmentOptions.Center, new Vector2(0.05f, 0.23f), new Vector2(0.95f, 0.48f), outline: true);
+            CreatePillLabel(cC, "ElemBadgeC", "● PHÁO NỔ", 16, new Color(1f, 0.86f, 0.36f), new Vector2(0.10f, 0.90f), new Vector2(0.90f, 0.975f));
+            CreateSpriteImage(cC, "Img", Catalog.Get("tower_cannon"), new Vector2(0.12f, 0.47f), new Vector2(0.88f, 0.89f), true).raycastTarget = false;
+            _tCannonStats = CreateText(cC, "Stats", "", 18, Color.white, TextAlignmentOptions.Center, new Vector2(0.05f, 0.23f), new Vector2(0.95f, 0.47f), outline: true);
             _tCannonBtn = CreateGlossyButton(cC, "BtnUpgC", new Color(0.94f, 0.55f, 0.10f), new Vector2(0.08f, 0.05f), new Vector2(0.92f, 0.20f), () => GM.TryMetaUpgradeTowerCannon(), out _tCannonBtnTxt, "Nâng", 19);
 
-            var cI = CreateStyledPanel(p, "IceCard", new Vector2(0.345f, 0.34f), new Vector2(0.655f, 0.78f), new Color(0.07f, 0.18f, 0.32f, 0.96f), new Color(0.35f, 0.92f, 1f, 0.95f));
+            var cI = CreateStyledPanel(p, "IceCard", new Vector2(0.345f, 0.34f), new Vector2(0.655f, 0.78f), new Color(0.04f, 0.18f, 0.30f, 0.96f), new Color(0.24f, 0.94f, 1f, 0.98f));
             _tIceSelBorder = cI.GetComponent<Image>();
             var iBtn = cI.gameObject.AddComponent<Button>(); iBtn.targetGraphic = _tIceSelBorder; iBtn.onClick.AddListener(() => GM.ToggleTowerInLoadout(TowerKind.Ice));
-            CreateSpriteImage(cI, "Img", Catalog.Get("tower_ice") ?? Catalog.Get("tower_ice_locked"), new Vector2(0.12f, 0.48f), new Vector2(0.88f, 0.91f), true).raycastTarget = false;
-            _tIceStats = CreateText(cI, "Stats", "", 18, Color.white, TextAlignmentOptions.Center, new Vector2(0.05f, 0.23f), new Vector2(0.95f, 0.48f), outline: true);
-            _tIceBtn = CreateGlossyButton(cI, "BtnUpgI", new Color(0.18f, 0.68f, 0.92f), new Vector2(0.08f, 0.05f), new Vector2(0.92f, 0.20f), () => GM.TryMetaUpgradeTowerIce(), out _tIceBtnTxt, "Nâng", 19);
+            CreatePillLabel(cI, "ElemBadgeI", "❄ BĂNG", 16, new Color(0.55f, 0.98f, 1f), new Vector2(0.10f, 0.90f), new Vector2(0.90f, 0.975f));
+            CreateSpriteImage(cI, "Img", Catalog.Get("tower_ice") ?? Catalog.Get("tower_ice_locked"), new Vector2(0.12f, 0.47f), new Vector2(0.88f, 0.89f), true).raycastTarget = false;
+            _tIceStats = CreateText(cI, "Stats", "", 18, Color.white, TextAlignmentOptions.Center, new Vector2(0.05f, 0.23f), new Vector2(0.95f, 0.47f), outline: true);
+            _tIceBtn = CreateGlossyButton(cI, "BtnUpgI", new Color(0.10f, 0.72f, 0.94f), new Vector2(0.08f, 0.05f), new Vector2(0.92f, 0.20f), () => GM.TryMetaUpgradeTowerIce(), out _tIceBtnTxt, "Nâng", 19);
 
-            var cL = CreateStyledPanel(p, "LightningCard", new Vector2(0.665f, 0.34f), new Vector2(0.975f, 0.78f), new Color(0.07f, 0.18f, 0.32f, 0.96f), new Color(0.62f, 0.78f, 1f, 0.95f));
+            var cL = CreateStyledPanel(p, "LightningCard", new Vector2(0.665f, 0.34f), new Vector2(0.975f, 0.78f), new Color(0.16f, 0.08f, 0.28f, 0.96f), new Color(0.76f, 0.38f, 1f, 0.98f));
             _tLightSelBorder = cL.GetComponent<Image>();
             var lBtn = cL.gameObject.AddComponent<Button>(); lBtn.targetGraphic = _tLightSelBorder; lBtn.onClick.AddListener(() => GM.ToggleTowerInLoadout(TowerKind.Lightning));
-            CreateSpriteImage(cL, "Img", Catalog.Get("tower_lightning") ?? Catalog.Get("tower_lightning_locked"), new Vector2(0.12f, 0.48f), new Vector2(0.88f, 0.91f), true).raycastTarget = false;
-            _tLightStats = CreateText(cL, "Stats", "", 18, Color.white, TextAlignmentOptions.Center, new Vector2(0.05f, 0.23f), new Vector2(0.95f, 0.48f), outline: true);
-            _tLightBtn = CreateGlossyButton(cL, "BtnUpgL", new Color(0.45f, 0.50f, 0.94f), new Vector2(0.08f, 0.05f), new Vector2(0.92f, 0.20f), () => GM.TryMetaUpgradeTowerLightning(), out _tLightBtnTxt, "Nâng", 19);
+            CreatePillLabel(cL, "ElemBadgeL", "⚡ SÉT", 16, new Color(1f, 0.88f, 0.28f), new Vector2(0.10f, 0.90f), new Vector2(0.90f, 0.975f));
+            CreateSpriteImage(cL, "Img", Catalog.Get("tower_lightning") ?? Catalog.Get("tower_lightning_locked"), new Vector2(0.12f, 0.47f), new Vector2(0.88f, 0.89f), true).raycastTarget = false;
+            _tLightStats = CreateText(cL, "Stats", "", 18, Color.white, TextAlignmentOptions.Center, new Vector2(0.05f, 0.23f), new Vector2(0.95f, 0.47f), outline: true);
+            _tLightBtn = CreateGlossyButton(cL, "BtnUpgL", new Color(0.58f, 0.26f, 0.92f), new Vector2(0.08f, 0.05f), new Vector2(0.92f, 0.20f), () => GM.TryMetaUpgradeTowerLightning(), out _tLightBtnTxt, "Nâng", 19);
 
             CreateText(p, "TipPair", "Chạm vào thẻ tháp để lắp 2 trong 3 tháp (không trùng loại)", 20, new Color(0.82f, 0.94f, 1f), TextAlignmentOptions.Center, new Vector2(0.04f, 0.27f), new Vector2(0.96f, 0.33f), outline: true);
 
@@ -1165,7 +1218,7 @@ namespace Game2.Gameplay
 
             var fevRt = CreateStyledPanel(p, "FeverBanner", new Vector2(0.30f, 0.852f), new Vector2(0.70f, 0.888f), new Color(0.86f, 0.42f, 0.04f, 0.94f), new Color(1f, 0.92f, 0.24f, 1f));
             _feverBanner = fevRt.gameObject;
-            CreateText(fevRt, "Txt", "★ FEVER! +35% VÀNG ★", 19, new Color(1f, 0.96f, 0.42f), TextAlignmentOptions.Center, Vector2.zero, Vector2.one, outline: true);
+            CreateText(fevRt, "Txt", "★ FEVER! +15% VÀNG ★", 19, new Color(1f, 0.96f, 0.42f), TextAlignmentOptions.Center, Vector2.zero, Vector2.one, outline: true);
             _feverBanner.SetActive(false);
 
             var swRt = CreateStyledPanel(p, "SweetSpotBadge", new Vector2(0.43f, 0.134f), new Vector2(0.65f, 0.162f), new Color(0.78f, 0.26f, 0.04f, 0.92f), new Color(1f, 0.80f, 0.20f, 1f));

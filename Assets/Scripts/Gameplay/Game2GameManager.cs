@@ -94,6 +94,10 @@ namespace Game2.Gameplay
         public int WaveKillCount { get; private set; }
         public float WaveKillYSum { get; private set; }
         public int WaveWallHits { get; private set; }
+        public bool WaveHadWallContact { get; private set; }
+        public int WaveGoldEarned { get; private set; }
+        public int WaveGoldSpent { get; private set; }
+        public int BossTelegraphCount { get; private set; }
         public int WaveExplosiveChains { get; private set; }
         public float WaveStartBattleTime { get; private set; }
         public float WaveFirstKillTime { get; private set; } = -1f;
@@ -149,10 +153,12 @@ namespace Game2.Gameplay
         private double _battleRealtime;
         private bool _useDeterministicClock;
         private bool _firstWaveStarted;
-        private float _bossTelegraphCooldown = 2.0f;
+        private float _bossTelegraphCooldown = 1.6f;
         private float _bossTelegraphTimer;
-        private const float BossTelegraphDuration = 2.4f;
-        private const float BossTelegraphInterval = 5.5f;
+        private float _bossWeakpointStunCooldown;
+        private const float BossTelegraphDuration = 2.8f;
+        private const float BossTelegraphInterval = 3.6f;
+        private const float BossWeakpointStunCooldownSeconds = 5.5f;
 
         public bool IsAutoplayEnabled { get; private set; }
         public AutoplayLaunchConfig AutoplayConfig { get; private set; }
@@ -422,8 +428,10 @@ namespace Game2.Gameplay
             BossTelegraphProgress = 0f;
             BossWeakpointHits = 0;
             BossStunRemaining = 0f;
-            _bossTelegraphCooldown = 3.5f;
+            BossTelegraphCount = 0;
+            _bossTelegraphCooldown = 1.6f;
             _bossTelegraphTimer = 0f;
+            _bossWeakpointStunCooldown = 0f;
             LastChainDelta = 0;
             LastChainDeltaTimer = 0f;
             WallHitAlertTimer = 0f;
@@ -531,6 +539,9 @@ namespace Game2.Gameplay
             WaveKillCount = 0;
             WaveKillYSum = 0f;
             WaveWallHits = 0;
+            WaveHadWallContact = false;
+            WaveGoldEarned = 0;
+            WaveGoldSpent = 0;
             WaveExplosiveChains = 0;
             WaveStartBattleTime = (float)_battleRealtime;
             WaveFirstKillTime = -1f;
@@ -664,8 +675,9 @@ namespace Game2.Gameplay
             BossTelegraphProgress = 0f;
             BossWeakpointHits = 0;
             BossStunRemaining = 0f;
-            _bossTelegraphCooldown = 2.0f;
+            _bossTelegraphCooldown = 1.6f;
             _bossTelegraphTimer = 0f;
+            _bossWeakpointStunCooldown = 0f;
             OnBossAppeared?.Invoke(BossMaxHp);
         }
 
@@ -696,6 +708,7 @@ namespace Game2.Gameplay
             Audio.Play(SfxKind.Upgrade);
             SetScreen(GameScreenState.Battle);
             BeginWave(CurrentWaveIndex + 1);
+            WaveGoldEarned += Config.earlyStartBonusGold;
         }
 
         public void TogglePause()
@@ -798,6 +811,7 @@ namespace Game2.Gameplay
             if (LastChainDeltaTimer > 0f) LastChainDeltaTimer = Mathf.Max(0f, LastChainDeltaTimer - dt);
             if (WallHitAlertTimer > 0f) WallHitAlertTimer = Mathf.Max(0f, WallHitAlertTimer - dt);
             if (IntroBannerTimer > 0f) IntroBannerTimer = Mathf.Max(0f, IntroBannerTimer - dt);
+            if (_bossWeakpointStunCooldown > 0f) _bossWeakpointStunCooldown = Mathf.Max(0f, _bossWeakpointStunCooldown - dt);
 
             // Dynamic 3-layer music intensity
             Audio?.SetMusicIntensity(Chain.CurrentChain, Fever.IsActive, BossActive);
@@ -816,17 +830,19 @@ namespace Game2.Gameplay
             CurrentBeatNote = BeatScheduler.GetNoteKind(currentCycle);
             Battlefield.SetRhythmVisualState(CurrentBeatNote, Fever.IsActive, WeaponHeat.IsSweetSpot);
 
-            // Reward resisting Forbidden beats cleanly after beat window expires
+            // Reward resisting Forbidden beats with capped auxiliary chain + energy + heat release
             int resisted = BeatScheduler.CollectExpiredForbidden(passedCycle);
             if (resisted > 0)
             {
                 ForbiddenResistedCount += resisted;
-                Chain.SetChainForTest(Chain.CurrentChain + 3 * resisted);
+                int auxDelta = Chain.ApplyAuxiliaryChainBonus(resisted);
+                UltEnergy.AddEnergy(8f * resisted);
                 WeaponHeat.ReleaseHalfHeat();
-                LastChainDelta = 3 * resisted;
-                LastChainDeltaTimer = 0.75f;
+                LastChainDelta = auxDelta;
+                LastChainDeltaTimer = auxDelta > 0 ? 0.65f : 0f;
                 Audio?.Play(SfxKind.ForbiddenResist);
-                Battlefield.ShowCalloutText(new Vector3(0f, 1.5f, 0f), "NHỊN ĐÚNG! +3 CHUỖI", new Color(0.35f, 1f, 0.72f), 0f);
+                string fbTxt = auxDelta > 0 ? $"NHỊN ĐÚNG! +{auxDelta} CHUỖI" : "NHỊN ĐÚNG! XẢ NHIỆT";
+                Battlefield.ShowCalloutText(new Vector3(0f, 2.2f, 0f), fbTxt, new Color(0.35f, 1f, 0.72f), 0f);
             }
 
             // Tick countdown bombs & drummer haste aura on each new beat cycle
@@ -871,8 +887,10 @@ namespace Game2.Gameplay
                     var wave = Config.waves[CurrentWaveIndex];
                     float progress = WaveTotalCount > 0 ? (float)WaveSpawnedCount / WaveTotalCount : 0f;
                     int burstSize = 1;
-                    if (CurrentWaveIndex >= 1 && progress >= 0.25f)
-                        burstSize = (progress >= 0.75f || CurrentWaveIndex >= 4) ? 3 : 2;
+                    if (CurrentWaveIndex >= 2 && progress >= 0.35f)
+                        burstSize = 3;
+                    else if (CurrentWaveIndex >= 1 && progress >= 0.25f)
+                        burstSize = progress >= 0.70f ? 3 : 2;
                     else if (CurrentWaveIndex == 0 && progress >= 0.45f)
                         burstSize = 2;
 
@@ -894,8 +912,8 @@ namespace Game2.Gameplay
 
                     float baseInt = UnityEngine.Random.Range(wave.spawnIntervalMin, wave.spawnIntervalMax);
                     _spawnTimer = spawnedThisTick > 1
-                        ? Mathf.Clamp(baseInt * 1.45f, 1.05f, 1.55f)
-                        : Mathf.Clamp(baseInt, 0.78f, 1.22f);
+                        ? Mathf.Clamp(baseInt * 1.48f, 1.18f, 1.55f)
+                        : Mathf.Clamp(baseInt, 0.80f, 1.18f);
                 }
             }
             else if (_spawnQueue.Count == 0 && CurrentWaveIndex == Config.waves.Count - 1)
@@ -944,7 +962,8 @@ namespace Game2.Gameplay
                     continue;
                 }
 
-                float speedMult = e.SlowTimer > 0f ? 0.55f : (hasDrummer ? 1.18f : 1.0f);
+                float eliteSpeedBoost = e.IsChieftain ? 1.10f : (e.IsElite ? 1.08f : 1.0f);
+                float speedMult = (e.SlowTimer > 0f ? (e.Def.kind == EnemyKind.Boss ? 0.82f : 0.64f) : (hasDrummer ? 1.22f : 1.0f)) * eliteSpeedBoost;
                 e.AnimTimer += dt * (e.Def.moveSpeed * speedMult * 7.5f);
                 if (e.ClimbFrames != null && e.ClimbFrames.Length == 4)
                 {
@@ -971,6 +990,7 @@ namespace Game2.Gameplay
                         BossWeakpointActive = false;
                         BossTelegraphActive = false;
                         BossTelegraphProgress = 0f;
+                        _bossTelegraphCooldown = 1.8f;
                         Battlefield.UpdateBossTelegraphVisual(e, false, 0f, true, e.StunTimer, (float)_battleRealtime);
                     }
                     continue;
@@ -983,6 +1003,7 @@ namespace Game2.Gameplay
                         : e.Def.moveSpeed * 1.15f * speedMult;
                     e.Y = Mathf.Min(Game2Battlefield.WallTopY, e.Y + speedUnits * dt);
                     e.Climbing = e.Y >= Game2Battlefield.WallFootY;
+                    if (e.Climbing) WaveHadWallContact = true;
                     e.PreBiteTimer = 0f;
                 }
                 else
@@ -994,6 +1015,7 @@ namespace Game2.Gameplay
                         e.AttackTimer = e.Def.attackInterval;
                         Vector3 hitPos = new Vector3(e.X, Game2Battlefield.WallTopY + 0.35f, 0f);
                         WaveWallHits++;
+                        WaveHadWallContact = true;
                         ApplyWallDamage(e.Def.wallDamage * WallDamageTakenMult, hitPos);
                         Battlefield.SpawnFx("fx_wall_spark", hitPos, 0.32f, 0.32f, 0.68f, Color.white);
                         Battlefield.SpawnWallStoneDust(hitPos);
@@ -1036,10 +1058,11 @@ namespace Game2.Gameplay
                         if (_bossTelegraphCooldown <= 0f)
                         {
                             BossTelegraphActive = true;
+                            BossTelegraphCount++;
                             e.ParryWindowActive = true;
                             _bossTelegraphTimer = 0f;
                             BossTelegraphProgress = 0.02f;
-                            BeatScheduler.ScheduleParryOnNextFreeBeat(currentCycle + 1, out _);
+                            BeatScheduler.ScheduleParryOnNextFreeBeat(currentCycle + 2, out _);
                         }
                     }
 
@@ -1070,7 +1093,9 @@ namespace Game2.Gameplay
             {
                 if (CurrentWaveIndex < Config.waves.Count - 1)
                 {
-                    BattleGold += Config.waves[CurrentWaveIndex].waveClearBonus;
+                    int clearBonus = Config.waves[CurrentWaveIndex].waveClearBonus;
+                    BattleGold += clearBonus;
+                    WaveGoldEarned += clearBonus;
                     UpgradeCountdown = Config.betweenWaveSeconds;
                     SetScreen(GameScreenState.Upgrade);
                 }
@@ -1099,7 +1124,7 @@ namespace Game2.Gameplay
                     e.Y,
                     e.HasShield,
                     e.IsElite || e.IsChieftain,
-                    e.Def.kind == EnemyKind.Boss && (BossWeakpointActive || BossTelegraphActive),
+                    e.Def.kind == EnemyKind.Boss && BossTelegraphActive,
                     e.WebTargetSlot >= 0);
                 if (e.Affix1 == EnemyAffix.BulletMagnet || e.Affix2 == EnemyAffix.BulletMagnet) s += 15f;
                 if (s > bestScore) { bestScore = s; best = e; }
@@ -1144,23 +1169,23 @@ namespace Game2.Gameplay
         public void FireHoldReleasePiercingShot()
         {
             HoldSuccessCount++;
-            float dmg = Config.heroBaseDamage * HeroDamageMult * 2.2f * WeaponHeat.DamageMultiplier * Fever.DamageBonusMult;
+            float dmg = Config.heroBaseDamage * HeroDamageMult * 1.85f * WeaponHeat.DamageMultiplier * Fever.DamageBonusMult;
             Audio?.Play(SfxKind.HoldRelease);
-            Battlefield.ShowJudgment(RhythmGrade.Great, 2);
+            Battlefield.ShowJudgment(RhythmGrade.Great, 0);
             Battlefield.TriggerHeroShootPose(false);
-            Battlefield.SpawnBeam(Battlefield.GetHeroMuzzlePos(), new Vector3(0f, -5.0f, 0f), new Color(0.38f, 0.96f, 1f, 0.98f), 0.55f, 0.32f, 35);
-            Battlefield.ShowCalloutText(new Vector3(0f, 1.2f, 0f), "XUYÊN GIÁP!", new Color(0.38f, 0.96f, 1f), 0f);
+            Battlefield.SpawnBeam(Battlefield.GetHeroMuzzlePos(), new Vector3(0f, -5.0f, 0f), new Color(0.38f, 0.96f, 1f, 0.98f), 0.50f, 0.30f, 35);
+            Battlefield.ShowCalloutText(new Vector3(0f, 2.2f, 0f), "XUYÊN GIÁP!", new Color(0.38f, 0.96f, 1f), 0f);
             float engageLimitY = Battlefield.GetEffectiveEngageMinY() - 0.5f;
             var pool = Battlefield.EnemyPool;
             for (int i = 0; i < pool.Count; i++)
             {
                 var e = pool[i];
                 if (!e.Active || e.Y < engageLimitY) continue;
-                if (Mathf.Abs(e.X) <= 2.2f)
+                if (Mathf.Abs(e.X) <= 1.55f)
                     ApplyDirectDamageToEnemy(e, dmg, RhythmGrade.Great, isHero: true);
             }
-            Chain.ApplyGrade(RhythmGrade.Great);
-            UltEnergy.ApplyGrade(RhythmGrade.Great, Fever.IsActive);
+            Chain.ApplyAuxiliaryChainBonus(1);
+            UltEnergy.AddEnergy(12f);
             OnHudUpdated?.Invoke();
         }
 
@@ -1231,11 +1256,11 @@ namespace Game2.Gameplay
                 OfflineAnalyticsService.LogOnboardingStep("first_great", true);
             }
 
-            // All-or-Nothing rule breaker: Great grants +3 chain instead of +2
+            // All-or-Nothing rule breaker: Great grants +1 bonus chain below chain 40
             if (RuleAllOrNothing && grade == RhythmGrade.Great)
             {
                 Chain.ApplyGrade(RhythmGrade.Great);
-                Chain.SetChainForTest(Chain.CurrentChain + 1);
+                if (Chain.CurrentChain < 40) Chain.ApplyAuxiliaryChainBonus(1);
             }
             else
             {
@@ -1273,15 +1298,17 @@ namespace Game2.Gameplay
                 {
                     LastStandSuccessCount++;
                     WallHp = Mathf.Min(WallMaxHp, WallHp + WallMaxHp * 0.12f);
-                    Chain.SetChainForTest(Chain.CurrentChain + 30);
+                    int aux = Chain.ApplyAuxiliaryChainBonus(8);
+                    UltEnergy.AddEnergy(40f);
                     Battlefield.SetWallVisual(WallHp / WallMaxHp);
                     Audio?.Play(SfxKind.Victory);
-                    Battlefield.ShowCalloutText(new Vector3(0f, 2.0f, 0f), "LẬT KÈO! +12% HP +30 CHUỖI", new Color(1f, 0.92f, 0.25f), 0f);
+                    string lsTxt = aux > 0 ? $"LẬT KÈO! +12% HP +{aux} CHUỖI" : "LẬT KÈO! +12% HP +40% ULT";
+                    Battlefield.ShowCalloutText(new Vector3(0f, 2.2f, 0f), lsTxt, new Color(1f, 0.92f, 0.25f), 0f);
                 }
             }
 
-            // Parry check (Boss slam or Countdown bomb)
-            if (grade == RhythmGrade.Great && (noteKind == BeatNoteKind.Parry || BossTelegraphActive))
+            // Parry check (only fires when player hits Great on the scheduled Parry Beat!)
+            if (grade == RhythmGrade.Great && noteKind == BeatNoteKind.Parry)
             {
                 HandleParryBeatSuccess();
                 BeatScheduler.MarkResolved(cycleIndex);
@@ -1342,8 +1369,13 @@ namespace Game2.Gameplay
                     BossTelegraphProgress = 0f;
                     e.ParryWindowActive = false;
                     _bossTelegraphTimer = 0f;
-                    _bossTelegraphCooldown = BossTelegraphInterval;
+                    _bossTelegraphCooldown = 2.8f;
+                    _bossWeakpointStunCooldown = BossWeakpointStunCooldownSeconds;
                     e.StunTimer = e.Def.stunDuration;
+                    e.WeakpointGreatHits = 0;
+                    BossWeakpointHits = 0;
+                    e.Hp = Mathf.Max(1f, e.Hp - e.MaxHp * 0.08f);
+                    BossHp = e.Hp;
                     BossStunRemaining = e.StunTimer;
                     BossStunCount++;
                     parriedAny = true;
@@ -1483,7 +1515,8 @@ namespace Game2.Gameplay
             {
                 var e = pool[i];
                 if (!e.Active || e.Y < engageLimitY) continue;
-                ApplyDirectDamageToEnemy(e, ultDmg, RhythmGrade.Great, isHero: true);
+                float d = e.Def.kind == EnemyKind.Boss ? Mathf.Min(ultDmg, e.MaxHp * 0.08f) : ultDmg;
+                ApplyDirectDamageToEnemy(e, d, RhythmGrade.Great, isHero: true);
             }
             OnHudUpdated?.Invoke();
             return true;
@@ -1501,14 +1534,15 @@ namespace Game2.Gameplay
             var pool = Battlefield.EnemyPool;
             Battlefield.TriggerUltimateSequence(Battlefield.GetActiveEnemies(), isTrueUltimate: true);
             Audio.Play(SfxKind.TrueUltimate);
-            Battlefield.ShowCalloutText(new Vector3(0f, 1.5f, 0f), "TRUE ULTIMATE!", new Color(1f, 0.72f, 0.16f), 0f);
+            Battlefield.ShowCalloutText(new Vector3(0f, 2.2f, 0f), "TRUE ULTIMATE!", new Color(1f, 0.72f, 0.16f), 0f);
 
             float ultDmg = Config.ultimateDamage * HeroDamageMult * 2.2f;
             for (int i = 0; i < pool.Count; i++)
             {
                 var e = pool[i];
                 if (!e.Active || e.Y < engageLimitY) continue;
-                ApplyDirectDamageToEnemy(e, ultDmg, RhythmGrade.Great, isHero: true);
+                float d = e.Def.kind == EnemyKind.Boss ? Mathf.Min(ultDmg, e.MaxHp * 0.14f) : ultDmg;
+                ApplyDirectDamageToEnemy(e, d, RhythmGrade.Great, isHero: true);
             }
             OnHudUpdated?.Invoke();
             return true;
@@ -1600,17 +1634,20 @@ namespace Game2.Gameplay
             if (b.IsIce && b.Target != null && b.Target.Active)
             {
                 var e = b.Target;
-                e.SlowTimer = 2.6f;
+                e.SlowTimer = 2.05f;
                 e.IceStacks++;
-                if (e.IceStacks >= 3)
+                if (e.IceStacks >= 4)
                 {
                     e.IceStacks = 0;
-                    e.FreezeTimer = 1.6f;
-                    Battlefield.SpawnFx("fx_ice", e.Go.transform.position + Vector3.up * 0.6f, 0.3f, 0.45f, 0.9f, new Color(0.55f, 0.95f, 1f));
+                    if (e.Def.kind != EnemyKind.Boss)
+                    {
+                        e.FreezeTimer = (e.IsElite || e.IsChieftain) ? 0.55f : 1.15f;
+                        Battlefield.SpawnFx("fx_ice", e.Go.transform.position + Vector3.up * 0.6f, 0.3f, 0.42f, 0.86f, new Color(0.35f, 0.96f, 1f));
+                    }
                 }
                 if (ActiveSynergy.Kind == TowerSynergyKind.Superconduct && e.ArmorShredTimer > 0f)
                 {
-                    Battlefield.SpawnLayeredBlast(b.TargetPos, 0.72f, new Color(0.45f, 0.95f, 1f), new Color(0.65f, 0.80f, 1f), 4, 1);
+                    Battlefield.SpawnLayeredBlast(b.TargetPos, 0.65f, new Color(0.42f, 0.96f, 1f), new Color(0.74f, 0.40f, 1f), 4, 1);
                 }
                 ApplyDirectDamageToEnemy(e, b.Damage, b.Grade, isHero: false);
                 return;
@@ -1625,15 +1662,15 @@ namespace Game2.Gameplay
                 for (int hop = 0; hop < bounces && current != null; hop++)
                 {
                     if (ActiveSynergy.Kind == TowerSynergyKind.Superconduct && (current.SlowTimer > 0f || current.FreezeTimer > 0f))
-                        current.ArmorShredTimer = 4.0f;
+                        current.ArmorShredTimer = 3.2f;
                     if (ActiveSynergy.Kind == TowerSynergyKind.OverchargedRounds && current.Y >= Game2Battlefield.WallTopY - 0.3f)
-                        current.StunTimer = Mathf.Max(current.StunTimer, 0.35f);
+                        current.StunTimer = Mathf.Max(current.StunTimer, 0.30f);
 
-                    float hopDmg = b.Damage * Mathf.Pow(0.84f, hop);
+                    float hopDmg = b.Damage * Mathf.Pow(0.76f, hop);
                     ApplyDirectDamageToEnemy(current, hopDmg, b.Grade, isHero: false);
 
                     EnemyUnit next = null;
-                    float bestD = 2.8f;
+                    float bestD = 2.6f;
                     for (int k = 0; k < pool.Count; k++)
                     {
                         var o = pool[k];
@@ -1643,7 +1680,8 @@ namespace Game2.Gameplay
                     }
                     if (next != null)
                     {
-                        Battlefield.SpawnBeam(current.Go.transform.position + Vector3.up * 0.6f, next.Go.transform.position + Vector3.up * 0.6f, new Color(0.45f, 0.90f, 1f, 0.95f), 0.16f, 0.18f, 35);
+                        Battlefield.SpawnBeam(current.Go.transform.position + Vector3.up * 0.6f, next.Go.transform.position + Vector3.up * 0.6f, new Color(0.76f, 0.36f, 1f, 0.96f), 0.17f, 0.18f, 35);
+                        Battlefield.SpawnBeam(current.Go.transform.position + Vector3.up * 0.6f, next.Go.transform.position + Vector3.up * 0.6f, new Color(1f, 0.90f, 0.32f, 0.90f), 0.06f, 0.12f, 36);
                         b.HitSet.Add(next);
                     }
                     current = next;
@@ -1766,6 +1804,13 @@ namespace Game2.Gameplay
                 Battlefield.ShakeScreen(0.12f);
             }
 
+            // Defer weakpoint stun while Boss is telegraphing (for natural Parry) or during brief stun cooldown (avoids stun-lock)!
+            if (res.TriggeredBossStun && e.Def.kind == EnemyKind.Boss && (BossTelegraphActive || _bossWeakpointStunCooldown > 0f))
+            {
+                res.TriggeredBossStun = false;
+                e.WeakpointGreatHits = Math.Max(0, e.Def.weakpointHitsToStun - 1);
+            }
+
             if (e.Def.kind == EnemyKind.Boss && BossWeakpointActive && grade == RhythmGrade.Great && !res.TriggeredBossStun)
             {
                 BossWeakpointHits = e.WeakpointGreatHits;
@@ -1782,7 +1827,8 @@ namespace Game2.Gameplay
                 BossTelegraphActive = false;
                 BossTelegraphProgress = 0f;
                 _bossTelegraphTimer = 0f;
-                _bossTelegraphCooldown = BossTelegraphInterval;
+                _bossTelegraphCooldown = 1.8f;
+                _bossWeakpointStunCooldown = BossWeakpointStunCooldownSeconds;
                 Audio.Play(SfxKind.BossStun);
                 OnBossStunned?.Invoke(e.Hp, e.MaxHp, e.StunTimer);
                 Battlefield.ClearCalloutsContaining("ĐIỂM YẾU");
@@ -1797,7 +1843,8 @@ namespace Game2.Gameplay
             if (e.Hp <= 0f)
             {
                 Vector3 pos = e.Go.transform.position + Vector3.up * 0.5f;
-                int reward = Mathf.RoundToInt(e.Def.goldReward * Fever.GoldBonusMult * (e.IsChieftain ? 2.5f : (e.IsElite ? 1.5f : 1.0f)));
+                float waveGoldWeight = Config.waves[Mathf.Clamp(CurrentWaveIndex, 0, Config.waves.Count - 1)].goldWeight;
+                int reward = Mathf.Max(1, Mathf.RoundToInt(e.Def.goldReward * waveGoldWeight * Fever.GoldBonusMult * (e.IsChieftain ? 2.2f : (e.IsElite ? 1.4f : 1.0f))));
                 bool isBoss = e.Def.kind == EnemyKind.Boss;
                 bool isChieftain = e.IsChieftain;
                 bool explode = res.TriggeredChainExplosion;
@@ -1811,6 +1858,7 @@ namespace Game2.Gameplay
 
                 Battlefield.KillEnemy(e);
                 BattleGold += reward;
+                WaveGoldEarned += reward;
                 Battlefield.SpawnFx("fx_gold_burst", pos, 0.35f, 0.22f, 0.45f, Color.white, driftUp: true);
 
                 if (isChieftain)
@@ -1998,6 +2046,7 @@ namespace Game2.Gameplay
             int g = BattleGold;
             if (!CombatRules.TrySpendGold(ref g, cost)) return false;
             BattleGold = g;
+            WaveGoldSpent += cost;
             RerollsUsedThisMatch++;
             _upgradeRollSeed += 7919;
             Audio?.Play(SfxKind.Upgrade);
@@ -2051,6 +2100,7 @@ namespace Game2.Gameplay
             int g = BattleGold;
             if (!CombatRules.TrySpendGold(ref g, card.cost)) return false;
             BattleGold = g;
+            WaveGoldSpent += card.cost;
             CardPurchases[card.id] = GetCardPurchaseCount(card.id) + 1;
             if (card.isRuleBreaker) RuleBreakersBought++;
             if (card.tag != CardTag.None)
@@ -2136,6 +2186,7 @@ namespace Game2.Gameplay
             int g = BattleGold;
             if (!CombatRules.TrySpendGold(ref g, Config.repairCost)) return false;
             BattleGold = g;
+            WaveGoldSpent += Config.repairCost;
             RepairsThisWave++;
             WallHp = Mathf.Min(WallMaxHp, WallHp + Config.repairAmount);
             Battlefield.SetWallVisual(WallHp / WallMaxHp);
@@ -2157,6 +2208,7 @@ namespace Game2.Gameplay
             int g = BattleGold;
             if (!CombatRules.TrySpendGold(ref g, cost)) return false;
             BattleGold = g;
+            WaveGoldSpent += cost;
             Battlefield.SetTower(slotIndex, kind, slot.Level + 1);
             Audio.Play(SfxKind.Upgrade);
             OnHudUpdated?.Invoke();

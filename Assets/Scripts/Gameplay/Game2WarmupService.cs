@@ -28,12 +28,17 @@ namespace Game2.Gameplay
                 _ = catalog.Get("tower_lightning");
             }
 
-            // Pre-render a tiny hidden quad behind the camera with key shaders/sprites to compile PSOs
+            // Pre-render a tiny hidden quad behind the camera with key shaders/sprites + TMP Vietnamese glyphs to compile PSOs
             if (cam != null && catalog != null)
             {
                 var tempRoot = new GameObject("_WarmupScratch");
                 tempRoot.transform.position = cam.transform.position + cam.transform.forward * 2.0f;
-                string[] keys = { "fx_bullet", "fx_explosion", "fx_lightning", "fx_ice", "fx_great", "tower_ice", "tower_lightning", "enemy_normal" };
+                string[] keys = {
+                    "fx_bullet", "fx_explosion", "fx_lightning", "fx_ice", "fx_great", "fx_good", "fx_miss",
+                    "tower_ice", "tower_lightning", "tower_cannon",
+                    "enemy_normal", "enemy_fast", "enemy_armor", "enemy_shield", "enemy_explosive",
+                    "enemy_elite", "enemy_breaker", "enemy_flying", "enemy_healer", "boss_dragon"
+                };
                 for (int i = 0; i < keys.Length; i++)
                 {
                     var sp = catalog.Get(keys[i]);
@@ -45,6 +50,16 @@ namespace Game2.Gameplay
                     sr.sprite = sp;
                     sr.color = new Color(1f, 1f, 1f, 0.01f);
                 }
+
+                var tmpGo = new GameObject("W_TMP");
+                tmpGo.transform.SetParent(tempRoot.transform, false);
+                tmpGo.transform.localScale = Vector3.one * 0.001f;
+                var tmp = tmpGo.AddComponent<TMPro.TextMeshPro>();
+                VietnameseFontHelper.ApplyTo(tmp);
+                tmp.text = "ĐỢT THÀNH BĂNG SÉT ❄⚡★●✕ GIÁP TƠ BOM THỦ LĨNH 0123456789";
+                tmp.outlineWidth = 0.28f;
+                tmp.color = new Color(1f, 1f, 1f, 0.01f);
+
                 cam.Render();
                 Object.Destroy(tempRoot);
             }
@@ -55,6 +70,7 @@ namespace Game2.Gameplay
             }
 
             Canvas.ForceUpdateCanvases();
+            System.GC.Collect();
             sw.Stop();
             LastWarmupMs = (float)sw.Elapsed.TotalMilliseconds;
             IsWarmedUp = true;

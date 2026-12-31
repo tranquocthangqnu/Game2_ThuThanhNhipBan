@@ -67,6 +67,7 @@ namespace Game2.Gameplay
         public int WebGreatHitsLeft;
         public bool ParryWindowActive;
         public bool HasSplitOnce;
+        public string LastSpecialBadgeText;
     }
 
     public class ProjectileUnit
@@ -131,6 +132,7 @@ namespace Game2.Gameplay
         public float FireTimer;
         public float Recoil;
         public float EmpowerTimer;
+        public float AmbientParticleTimer;
         public bool Webbed;
         public int WebHitsLeft;
         public Vector3 BasePos;
@@ -138,6 +140,8 @@ namespace Game2.Gameplay
         public SpriteRenderer Sr;
         public SpriteRenderer Muzzle;
         public SpriteRenderer Pedestal;
+        public SpriteRenderer PedestalRim;
+        public TMPro.TextMeshPro ElementBadgeTmp;
         public SpriteRenderer WebOverlay;
     }
 
