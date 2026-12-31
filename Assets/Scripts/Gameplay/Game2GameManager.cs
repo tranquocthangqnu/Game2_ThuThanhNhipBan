@@ -59,6 +59,18 @@ namespace Game2.Gameplay
         public EnemyUnit CurrentTarget { get; private set; }
         public RhythmGrade LastGrade { get; private set; } = RhythmGrade.None;
 
+        // Per-wave telemetry (lightweight scalars, zero GC)
+        public int WaveTotalCount { get; private set; }
+        public int WaveSpawnedCount { get; private set; }
+        public int WavePeakConcurrent { get; private set; }
+        public int WaveKillCount { get; private set; }
+        public float WaveKillYSum { get; private set; }
+        public int WaveWallHits { get; private set; }
+        public int WaveExplosiveChains { get; private set; }
+        public float WaveStartBattleTime { get; private set; }
+        public float WaveFirstKillTime { get; private set; } = -1f;
+        public float WaveAvgKillY => WaveKillCount > 0 ? WaveKillYSum / WaveKillCount : 0f;
+
         public float HeroDamageMult { get; private set; } = 1f;
         public float TowerDamageMult { get; private set; } = 1f;
         public readonly Dictionary<UpgradeCardId, int> CardPurchases = new Dictionary<UpgradeCardId, int>();
@@ -70,8 +82,12 @@ namespace Game2.Gameplay
         public float CurrentFps { get; private set; } = 60f;
         public float P95FrameMs { get; private set; } = 16.6f;
         private readonly List<float> _frameTimesMs = new List<float>(300);
+        private readonly List<float> _frameTimesScratch = new List<float>(300);
+        private int _p95UpdateCounter;
 
         private readonly Queue<EnemyKind> _spawnQueue = new Queue<EnemyKind>();
+        private readonly float[] _lanes = { -2.70f, -1.35f, 0.0f, 1.35f, 2.70f };
+        private int _laneCursor;
         private float _spawnTimer;
         private bool _allWavesSpawned;
         private double _battleRealtime;
@@ -134,6 +150,10 @@ namespace Game2.Gameplay
             if (state == GameScreenState.Settings && CurrentState != GameScreenState.Settings)
                 StateBeforeSettings = CurrentState;
             CurrentState = state;
+            if (Battlefield != null && (state == GameScreenState.Upgrade || state == GameScreenState.Victory || state == GameScreenState.Defeat || state == GameScreenState.Lobby))
+            {
+                Battlefield.ClearFloatingFeedback();
+            }
             OnStateChanged?.Invoke(state);
             OnHudUpdated?.Invoke();
         }
@@ -231,21 +251,103 @@ namespace Game2.Gameplay
                 }
             }
 
-            // Spawn opening cluster immediately on Wave 1 so battlefield feels dense right away (<0.5s)
-            if (CurrentWaveIndex == 0 && _spawnQueue.Count >= 4)
+            // Reset wave telemetry & shuffled lane order
+            WaveTotalCount = _spawnQueue.Count;
+            WaveSpawnedCount = 0;
+            WavePeakConcurrent = 0;
+            WaveKillCount = 0;
+            WaveKillYSum = 0f;
+            WaveWallHits = 0;
+            WaveExplosiveChains = 0;
+            WaveStartBattleTime = (float)_battleRealtime;
+            WaveFirstKillTime = -1f;
+            ShuffleLanes();
+
+            // Spawn opening vanguard cluster on EVERY wave so courtyard is active immediately
+            if (CurrentWaveIndex == Config.waves.Count - 1)
             {
-                float[] xs = { -2.4f, -0.8f, 0.9f, 2.3f };
-                float[] ys = { -6.4f, -5.6f, -4.9f, -4.2f };
-                for (int i = 0; i < 4; i++)
+                // Wave 6: Boss center + 3 escorts on flank lanes
+                if (_spawnQueue.Count > 0 && _spawnQueue.Peek() == EnemyKind.Boss)
+                {
+                    var bk = _spawnQueue.Dequeue();
+                    var bossUnit = Battlefield.SpawnEnemy(Config.GetEnemy(bk), 0f, -4.8f);
+                    WaveSpawnedCount++;
+                    if (bossUnit != null) InitBossState(bossUnit);
+                }
+                float[] exs = { -2.5f, 2.5f, -1.25f };
+                float[] eys = { -4.4f, -4.6f, -5.6f };
+                for (int i = 0; i < 3 && _spawnQueue.Count > 0; i++)
+                {
+                    var k = _spawnQueue.Dequeue();
+                    Battlefield.SpawnEnemy(Config.GetEnemy(k), exs[i], eys[i]);
+                    WaveSpawnedCount++;
+                }
+            }
+            else if (CurrentWaveIndex == 0)
+            {
+                int burst = Mathf.Min(4, _spawnQueue.Count);
+                float[] xs = { -2.4f, -0.8f, 0.85f, 2.3f };
+                float[] ys = { -3.55f, -4.25f, -4.85f, -5.35f };
+                for (int i = 0; i < burst; i++)
                 {
                     var k = _spawnQueue.Dequeue();
                     Battlefield.SpawnEnemy(Config.GetEnemy(k), xs[i], ys[i]);
+                    WaveSpawnedCount++;
+                }
+            }
+            else
+            {
+                int burst = Mathf.Min(CurrentWaveIndex >= 3 ? 5 : 4, _spawnQueue.Count);
+                for (int i = 0; i < burst; i++)
+                {
+                    var k = _spawnQueue.Dequeue();
+                    float lx = NextLaneX();
+                    float ly = -3.65f - i * 0.45f;
+                    Battlefield.SpawnEnemy(Config.GetEnemy(k), lx, ly);
+                    WaveSpawnedCount++;
                 }
             }
 
-            _spawnTimer = 0.08f;
+            if (Battlefield.ActiveEnemyCount > WavePeakConcurrent)
+                WavePeakConcurrent = Battlefield.ActiveEnemyCount;
+
+            _spawnTimer = 0.55f;
             _firstWaveStarted = true;
             OnHudUpdated?.Invoke();
+        }
+
+        private void InitBossState(EnemyUnit unit)
+        {
+            BossActive = true;
+            BossMaxHp = unit.MaxHp;
+            BossHp = unit.Hp;
+            BossWeakpointActive = true;
+            BossTelegraphActive = false;
+            BossTelegraphProgress = 0f;
+            BossWeakpointHits = 0;
+            BossStunRemaining = 0f;
+            _bossTelegraphCooldown = 3.0f;
+            _bossTelegraphTimer = 0f;
+        }
+
+        private void ShuffleLanes()
+        {
+            for (int i = _lanes.Length - 1; i > 0; i--)
+            {
+                int j = UnityEngine.Random.Range(0, i + 1);
+                float tmp = _lanes[i];
+                _lanes[i] = _lanes[j];
+                _lanes[j] = tmp;
+            }
+            _laneCursor = 0;
+        }
+
+        private float NextLaneX()
+        {
+            float baseX = _lanes[_laneCursor % _lanes.Length];
+            _laneCursor++;
+            if (_laneCursor % _lanes.Length == 0) ShuffleLanes();
+            return Mathf.Clamp(baseX + UnityEngine.Random.Range(-0.22f, 0.22f), -Game2Battlefield.LaneHalfWidth, Game2Battlefield.LaneHalfWidth);
         }
 
         public void StartNextWaveEarly()
@@ -286,11 +388,14 @@ namespace Game2.Gameplay
                 CurrentFps = Mathf.Lerp(CurrentFps, 1000f / ftMs, 0.08f);
                 if (_frameTimesMs.Count >= 300) _frameTimesMs.RemoveAt(0);
                 _frameTimesMs.Add(ftMs);
-                if (_frameTimesMs.Count >= 30)
+                _p95UpdateCounter++;
+                if (_frameTimesMs.Count >= 30 && _p95UpdateCounter >= 15)
                 {
-                    var sorted = new List<float>(_frameTimesMs);
-                    sorted.Sort();
-                    P95FrameMs = sorted[Mathf.Clamp(Mathf.FloorToInt(sorted.Count * 0.95f), 0, sorted.Count - 1)];
+                    _p95UpdateCounter = 0;
+                    _frameTimesScratch.Clear();
+                    _frameTimesScratch.AddRange(_frameTimesMs);
+                    _frameTimesScratch.Sort();
+                    P95FrameMs = _frameTimesScratch[Mathf.Clamp(Mathf.FloorToInt(_frameTimesScratch.Count * 0.95f), 0, _frameTimesScratch.Count - 1)];
                 }
             }
 
@@ -331,30 +436,44 @@ namespace Game2.Gameplay
             if (LastChainDeltaTimer > 0f) LastChainDeltaTimer = Mathf.Max(0f, LastChainDeltaTimer - dt);
             if (WallHitAlertTimer > 0f) WallHitAlertTimer = Mathf.Max(0f, WallHitAlertTimer - dt);
 
-            // Spawn enemies
+            // Multi-lane surge spawning (mid-wave surge 25..75% and final push >75%)
             if (_spawnQueue.Count > 0 && Battlefield.ActiveEnemyCount < Config.maxAliveEnemies)
             {
                 _spawnTimer -= dt;
                 if (_spawnTimer <= 0f)
                 {
                     var wave = Config.waves[CurrentWaveIndex];
-                    var kind = _spawnQueue.Dequeue();
-                    float laneX = kind == EnemyKind.Boss ? 0f : UnityEngine.Random.Range(-Game2Battlefield.LaneHalfWidth, Game2Battlefield.LaneHalfWidth);
-                    var unit = Battlefield.SpawnEnemy(Config.GetEnemy(kind), laneX, Game2Battlefield.SpawnY);
-                    if (unit != null && kind == EnemyKind.Boss)
+                    float progress = WaveTotalCount > 0 ? (float)WaveSpawnedCount / WaveTotalCount : 0f;
+                    int burstSize = 1;
+                    if (CurrentWaveIndex >= 1 && progress >= 0.25f)
                     {
-                        BossActive = true;
-                        BossMaxHp = unit.MaxHp;
-                        BossHp = unit.Hp;
-                        BossWeakpointActive = true;
-                        BossTelegraphActive = false;
-                        BossTelegraphProgress = 0f;
-                        BossWeakpointHits = 0;
-                        BossStunRemaining = 0f;
-                        _bossTelegraphCooldown = 3.0f;
-                        _bossTelegraphTimer = 0f;
+                        burstSize = (progress >= 0.75f || CurrentWaveIndex >= 4) ? 3 : 2;
                     }
-                    _spawnTimer = Mathf.Clamp(UnityEngine.Random.Range(wave.spawnIntervalMin, wave.spawnIntervalMax) * 0.68f, 0.42f, 0.85f);
+                    else if (CurrentWaveIndex == 0 && progress >= 0.45f)
+                    {
+                        burstSize = 2;
+                    }
+
+                    int spawnedThisTick = 0;
+                    for (int b = 0; b < burstSize && _spawnQueue.Count > 0 && Battlefield.ActiveEnemyCount < Config.maxAliveEnemies; b++)
+                    {
+                        var kind = _spawnQueue.Dequeue();
+                        float laneX = kind == EnemyKind.Boss ? 0f : NextLaneX();
+                        float spawnY = Game2Battlefield.SpawnY - b * 0.32f;
+                        var unit = Battlefield.SpawnEnemy(Config.GetEnemy(kind), laneX, spawnY);
+                        WaveSpawnedCount++;
+                        spawnedThisTick++;
+                        if (unit != null && kind == EnemyKind.Boss)
+                            InitBossState(unit);
+                    }
+
+                    if (Battlefield.ActiveEnemyCount > WavePeakConcurrent)
+                        WavePeakConcurrent = Battlefield.ActiveEnemyCount;
+
+                    float baseInt = UnityEngine.Random.Range(wave.spawnIntervalMin, wave.spawnIntervalMax);
+                    _spawnTimer = spawnedThisTick > 1
+                        ? Mathf.Clamp(baseInt * 1.35f, 0.75f, 1.15f)
+                        : Mathf.Clamp(baseInt * 0.90f, 0.48f, 0.75f);
                 }
             }
             else if (_spawnQueue.Count == 0 && CurrentWaveIndex == Config.waves.Count - 1)
@@ -362,15 +481,20 @@ namespace Game2.Gameplay
                 _allWavesSpawned = true;
             }
 
-            // Pick auto-target
-            CurrentTarget = Battlefield.PickPriorityTarget();
+            if (Battlefield.ActiveEnemyCount > WavePeakConcurrent)
+                WavePeakConcurrent = Battlefield.ActiveEnemyCount;
 
-            // Move enemies & climb solid wall
-            var active = Battlefield.GetActiveEnemies();
+            // Pick auto-target strictly inside visible combat engagement zone above bottom HUD
+            float engageMinY = Battlefield.GetEffectiveEngageMinY();
+            CurrentTarget = Battlefield.PickPriorityTarget(requireEngageZone: true);
+
+            // Move enemies briskly into courtyard, then climb solid wall
+            var pool = Battlefield.EnemyPool;
             bool sawBoss = false;
-            for (int i = 0; i < active.Count; i++)
+            for (int i = 0; i < pool.Count; i++)
             {
-                var e = active[i];
+                var e = pool[i];
+                if (!e.Active) continue;
                 e.AnimTimer += dt * (e.Def.moveSpeed * 7.5f);
                 if (e.ClimbFrames != null && e.ClimbFrames.Length == 4)
                 {
@@ -398,13 +522,16 @@ namespace Game2.Gameplay
                         BossTelegraphProgress = 0f;
                         Battlefield.UpdateBossTelegraphVisual(e, false, 0f, true, e.StunTimer, (float)_battleRealtime);
                     }
-                    Battlefield.UpdateEnemyVisualTransform(e);
                     continue;
                 }
 
                 if (e.Y < Game2Battlefield.WallTopY)
                 {
-                    float speedUnits = e.Def.moveSpeed * 1.15f;
+                    float speedUnits;
+                    if (e.Y < engageMinY)
+                        speedUnits = e.Def.kind == EnemyKind.Boss ? 1.55f : Mathf.Max(e.Def.moveSpeed * 1.45f, 1.65f);
+                    else
+                        speedUnits = e.Def.moveSpeed * 1.15f;
                     e.Y = Mathf.Min(Game2Battlefield.WallTopY, e.Y + speedUnits * dt);
                     e.Climbing = e.Y >= Game2Battlefield.WallFootY;
                 }
@@ -416,6 +543,7 @@ namespace Game2.Gameplay
                     {
                         e.AttackTimer = e.Def.attackInterval;
                         Vector3 hitPos = new Vector3(e.X, Game2Battlefield.WallTopY + 0.35f, 0f);
+                        WaveWallHits++;
                         ApplyWallDamage(e.Def.wallDamage, hitPos);
                         Battlefield.SpawnFx("fx_wall_spark", hitPos, 0.32f, 0.32f, 0.68f, Color.white);
                         Audio.Play(SfxKind.WallHit);
@@ -444,6 +572,7 @@ namespace Game2.Gameplay
                             _bossTelegraphCooldown = BossTelegraphInterval;
                             Vector3 slamPos = new Vector3(e.X, Game2Battlefield.WallTopY + 0.3f, 0f);
                             Battlefield.SpawnLayeredBlast(slamPos, 1.05f, new Color(1f, 0.38f, 0.22f), new Color(1f, 0.20f, 0.14f), 8, 3);
+                            WaveWallHits++;
                             ApplyWallDamage(e.Def.wallDamage * 1.4f, slamPos);
                             Audio.Play(SfxKind.WallHit);
                             if (CurrentState != GameScreenState.Battle) return;
@@ -462,8 +591,13 @@ namespace Game2.Gameplay
 
                     Battlefield.UpdateBossTelegraphVisual(e, BossTelegraphActive, BossTelegraphProgress, false, 0f, (float)_battleRealtime);
                 }
+            }
 
-                Battlefield.UpdateEnemyVisualTransform(e);
+            // Gentle soft separation so dense waves stay readable without jittering climbers
+            Battlefield.ApplySoftSeparation(dt);
+            for (int i = 0; i < pool.Count; i++)
+            {
+                if (pool[i].Active) Battlefield.UpdateEnemyVisualTransform(pool[i]);
             }
             if (!sawBoss)
             {
@@ -504,6 +638,12 @@ namespace Game2.Gameplay
         public void OnRhythmTap()
         {
             if (CurrentState != GameScreenState.Battle) return;
+            // Do not penalize Miss/Overheat if no enemy has entered the combat zone yet
+            if (CurrentTarget == null || !CurrentTarget.Active)
+            {
+                CurrentTarget = Battlefield.PickPriorityTarget(requireEngageZone: true);
+                if (CurrentTarget == null) return;
+            }
             var res = Rhythm.JudgeTap(_battleRealtime);
             if (!res.Accepted) return;
 
@@ -595,36 +735,37 @@ namespace Game2.Gameplay
             Audio.Play(grade == RhythmGrade.Great ? SfxKind.Great : (grade == RhythmGrade.Good ? SfxKind.Good : SfxKind.Miss), Chain.CurrentChain);
             if (grade == RhythmGrade.Great && Save.vibration) Battlefield.ShakeScreen(0.08f);
 
-            var target = CurrentTarget ?? Battlefield.PickPriorityTarget();
+            var target = CurrentTarget ?? Battlefield.PickPriorityTarget(requireEngageZone: true);
             if (target == null) return;
 
+            float engageLimitY = Battlefield.GetEffectiveEngageMinY() - 0.5f;
             bool pierce = Chain.ActiveTier >= MilestoneTier.Pierce25;
             float dmg = Config.heroBaseDamage * HeroDamageMult;
             Battlefield.SpawnProjectile(Battlefield.GetHeroMuzzlePos(), target, true, false, pierce, 18f, dmg, 0f, 0f, grade);
 
-            // Milestone 10: Ricochet 1 extra nearby enemy
+            var pool = Battlefield.EnemyPool;
+            // Milestone 10: Ricochet 1 extra nearby enemy inside engage zone
             if (Chain.ActiveTier == MilestoneTier.Ricochet10 && grade != RhythmGrade.Miss)
             {
-                var others = Battlefield.GetActiveEnemies();
-                for (int i = 0; i < others.Count; i++)
+                for (int i = 0; i < pool.Count; i++)
                 {
-                    if (others[i] != target)
+                    var o = pool[i];
+                    if (o.Active && o != target && o.Y >= engageLimitY)
                     {
-                        Battlefield.SpawnProjectile(target.Go.transform.position + Vector3.up * 0.5f, others[i], true, false, false, 16f, dmg * 0.45f, 0f, 0f, grade);
+                        Battlefield.SpawnProjectile(target.Go.transform.position + Vector3.up * 0.5f, o, true, false, false, 16f, dmg * 0.45f, 0f, 0f, grade);
                         break;
                     }
                 }
             }
 
-            // Milestone 50: Chain Lightning hits up to 3 targets
+            // Milestone 50: Chain Lightning hits up to 3 targets inside engage zone
             if (Chain.ActiveTier >= MilestoneTier.ChainLightning50 && grade == RhythmGrade.Great)
             {
-                var others = Battlefield.GetActiveEnemies();
                 int zapped = 0;
-                for (int i = 0; i < others.Count && zapped < 3; i++)
+                for (int i = 0; i < pool.Count && zapped < 3; i++)
                 {
-                    var o = others[i];
-                    if (!o.Active) continue;
+                    var o = pool[i];
+                    if (!o.Active || o.Y < engageLimitY) continue;
                     Battlefield.SpawnFx("fx_lightning", o.Go.transform.position + Vector3.up * 0.8f, 0.26f, 0.35f, 0.55f, Color.white);
                     ApplyDirectDamageToEnemy(o, dmg * 0.4f, RhythmGrade.Good, isHero: true);
                     zapped++;
@@ -639,15 +780,17 @@ namespace Game2.Gameplay
             if (CurrentState != GameScreenState.Battle) return false;
             if (!Chain.TryConsumeUltimate()) return false;
 
-            var active = Battlefield.GetActiveEnemies();
-            Battlefield.TriggerUltimateSequence(active);
+            float engageLimitY = Battlefield.GetEffectiveEngageMinY() - 0.5f;
+            var pool = Battlefield.EnemyPool;
+            var activeTargets = Battlefield.GetActiveEnemies();
+            Battlefield.TriggerUltimateSequence(activeTargets);
             Audio.Play(SfxKind.Explosion);
 
             float ultDmg = Config.ultimateDamage * HeroDamageMult;
-            for (int i = 0; i < active.Count; i++)
+            for (int i = 0; i < pool.Count; i++)
             {
-                var e = active[i];
-                if (!e.Active) continue;
+                var e = pool[i];
+                if (!e.Active || e.Y < engageLimitY) continue;
                 ApplyDirectDamageToEnemy(e, ultDmg, RhythmGrade.Great, isHero: true);
             }
             OnHudUpdated?.Invoke();
@@ -725,14 +868,16 @@ namespace Game2.Gameplay
 
         private void ResolveProjectileImpact(ProjectileUnit b)
         {
+            float engageLimitY = Battlefield.GetEffectiveEngageMinY() - 0.5f;
+            var pool = Battlefield.EnemyPool;
             if (b.IsCannon && b.BlastRadius > 0f)
             {
                 Battlefield.SpawnLayeredBlast(b.TargetPos, 0.95f, new Color(1f, 0.92f, 0.65f), new Color(1f, 0.55f, 0.15f), 8, 3);
                 Audio.Play(SfxKind.Explosion);
-                var active = Battlefield.GetActiveEnemies();
-                for (int i = 0; i < active.Count; i++)
+                for (int i = 0; i < pool.Count; i++)
                 {
-                    var e = active[i];
+                    var e = pool[i];
+                    if (!e.Active || e.Y < engageLimitY) continue;
                     if (Vector2.Distance(e.Go.transform.position, b.TargetPos) <= b.BlastRadius)
                     {
                         ApplyDirectDamageToEnemy(e, b.Damage, b.Grade, isHero: false);
@@ -750,12 +895,11 @@ namespace Game2.Gameplay
 
             if (b.Pierce && b.PierceLeft > 0)
             {
-                var active = Battlefield.GetActiveEnemies();
                 int hit = 0;
-                for (int i = 0; i < active.Count && hit < b.PierceLeft; i++)
+                for (int i = 0; i < pool.Count && hit < b.PierceLeft; i++)
                 {
-                    var e = active[i];
-                    if (e == b.Target || !e.Active) continue;
+                    var e = pool[i];
+                    if (e == b.Target || !e.Active || e.Y < engageLimitY) continue;
                     ApplyDirectDamageToEnemy(e, b.Damage * 0.65f, b.Grade, b.FromHero);
                     hit++;
                 }
@@ -836,6 +980,10 @@ namespace Game2.Gameplay
                 float expDmg = e.Def.explosionDamage;
                 float expRadius = e.Def.explosionRadiusNorm * Game2Battlefield.WorldWidth;
 
+                WaveKillCount++;
+                WaveKillYSum += e.Y;
+                if (WaveFirstKillTime < 0f) WaveFirstKillTime = (float)_battleRealtime - WaveStartBattleTime;
+
                 Battlefield.KillEnemy(e);
                 BattleGold += reward;
                 Battlefield.SpawnFx("fx_gold_burst", pos, 0.35f, 0.22f, 0.45f, Color.white, driftUp: true);
@@ -852,13 +1000,16 @@ namespace Game2.Gameplay
 
                 if (explode)
                 {
+                    WaveExplosiveChains++;
                     Audio.Play(SfxKind.Explosion);
                     Battlefield.SpawnLayeredBlast(pos, 1.32f, new Color(1f, 0.88f, 0.42f), new Color(1f, 0.46f, 0.14f), 14, 5);
                     Battlefield.ShakeScreen(0.22f);
-                    var active = Battlefield.GetActiveEnemies();
-                    for (int i = 0; i < active.Count; i++)
+                    float engageLimitY = Battlefield.GetEffectiveEngageMinY() - 0.5f;
+                    var pool = Battlefield.EnemyPool;
+                    for (int i = 0; i < pool.Count; i++)
                     {
-                        var other = active[i];
+                        var other = pool[i];
+                        if (!other.Active || other.Y < engageLimitY) continue;
                         if (Vector2.Distance(other.Go.transform.position, pos) <= expRadius)
                         {
                             Battlefield.SpawnChainArc(pos, other.Go.transform.position + Vector3.up * 0.5f, new Color(1f, 0.58f, 0.14f, 0.96f));

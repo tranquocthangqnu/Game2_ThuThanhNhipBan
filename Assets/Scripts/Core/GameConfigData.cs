@@ -154,64 +154,64 @@ namespace Game2.Core
                 {
                     kind = EnemyKind.Normal,
                     displayName = "Quái thường",
-                    maxHp = 220f,
-                    moveSpeed = 1.0f,
-                    wallDamage = 65f,
+                    maxHp = 280f,
+                    moveSpeed = 1.15f,
+                    wallDamage = 75f,
                     attackInterval = 1.1f,
-                    goldReward = 18
+                    goldReward = 16
                 },
                 new EnemyStatDef
                 {
                     kind = EnemyKind.Fast,
                     displayName = "Quái nhanh",
-                    maxHp = 130f,
-                    moveSpeed = 1.7f,
-                    wallDamage = 55f,
+                    maxHp = 180f,
+                    moveSpeed = 1.95f,
+                    wallDamage = 65f,
                     attackInterval = 0.85f,
-                    goldReward = 20
+                    goldReward = 18
                 },
                 new EnemyStatDef
                 {
                     kind = EnemyKind.Armor,
                     displayName = "Quái giáp",
-                    maxHp = 650f,
-                    moveSpeed = 0.65f,
-                    wallDamage = 110f,
+                    maxHp = 820f,
+                    moveSpeed = 0.78f,
+                    wallDamage = 120f,
                     attackInterval = 1.35f,
-                    goldReward = 35,
+                    goldReward = 32,
                     towerDamageMultiplier = 0.65f
                 },
                 new EnemyStatDef
                 {
                     kind = EnemyKind.Shield,
                     displayName = "Quái khiên",
-                    maxHp = 380f,
-                    moveSpeed = 0.8f,
-                    wallDamage = 95f,
+                    maxHp = 460f,
+                    moveSpeed = 0.95f,
+                    wallDamage = 105f,
                     attackInterval = 1.2f,
-                    goldReward = 38,
+                    goldReward = 35,
                     requiresGreatForShield = true
                 },
                 new EnemyStatDef
                 {
                     kind = EnemyKind.Explosive,
                     displayName = "Quái nổ",
-                    maxHp = 180f,
-                    moveSpeed = 1.1f,
+                    maxHp = 240f,
+                    moveSpeed = 1.25f,
                     wallDamage = 160f,
                     attackInterval = 1.0f,
-                    goldReward = 28,
+                    goldReward = 26,
                     explodesOnGreatKill = true,
-                    explosionDamage = 180f,
-                    explosionRadiusNorm = 0.14f
+                    explosionDamage = 240f,
+                    explosionRadiusNorm = 0.18f
                 },
                 new EnemyStatDef
                 {
                     kind = EnemyKind.Boss,
                     displayName = "Boss Rồng Tối",
-                    maxHp = 4500f,
-                    moveSpeed = 0.45f,
-                    wallDamage = 260f,
+                    maxHp = 7500f,
+                    moveSpeed = 0.52f,
+                    wallDamage = 280f,
                     attackInterval = 1.5f,
                     goldReward = 250,
                     weakpointGreatMultiplier = 2.0f,
@@ -240,7 +240,7 @@ namespace Game2.Core
                 {
                     kind = TowerKind.Cannon,
                     displayName = "Tháp Pháo Nổ",
-                    buildCost = 300,
+                    buildCost = 260,
                     baseDamage = 90f,
                     fireRate = 0.8f,
                     rangeNorm = 0.65f,
@@ -259,88 +259,90 @@ namespace Game2.Core
                 {
                     waveNumber = 1,
                     label = "Đợt 1 - Làm quen nhịp",
-                    spawnIntervalMin = 0.8f,
-                    spawnIntervalMax = 1.15f,
+                    spawnIntervalMin = 0.65f,
+                    spawnIntervalMax = 0.95f,
                     entries = new List<WaveEntry>
                     {
-                        new WaveEntry { kind = EnemyKind.Normal, count = 12 }
+                        new WaveEntry { kind = EnemyKind.Normal, count = 14 }
                     }
                 },
                 new WaveDef
                 {
                     waveNumber = 2,
                     label = "Đợt 2 - Quái nhanh tràn lên",
-                    spawnIntervalMin = 0.75f,
-                    spawnIntervalMax = 1.1f,
+                    spawnIntervalMin = 0.55f,
+                    spawnIntervalMax = 0.82f,
                     entries = new List<WaveEntry>
                     {
-                        new WaveEntry { kind = EnemyKind.Normal, count = 10 },
-                        new WaveEntry { kind = EnemyKind.Fast, count = 8 }
+                        new WaveEntry { kind = EnemyKind.Normal, count = 12 },
+                        new WaveEntry { kind = EnemyKind.Fast, count = 10 }
                     }
                 },
                 new WaveDef
                 {
                     waveNumber = 3,
                     label = "Đợt 3 - Giáp & Khiên",
-                    spawnIntervalMin = 0.8f,
-                    spawnIntervalMax = 1.15f,
+                    spawnIntervalMin = 0.58f,
+                    spawnIntervalMax = 0.85f,
                     entries = new List<WaveEntry>
                     {
-                        new WaveEntry { kind = EnemyKind.Normal, count = 8 },
-                        new WaveEntry { kind = EnemyKind.Armor, count = 4 },
-                        new WaveEntry { kind = EnemyKind.Shield, count = 3 }
+                        new WaveEntry { kind = EnemyKind.Normal, count = 10 },
+                        new WaveEntry { kind = EnemyKind.Armor, count = 6 },
+                        new WaveEntry { kind = EnemyKind.Shield, count = 5 }
                     }
                 },
                 new WaveDef
                 {
                     waveNumber = 4,
                     label = "Đợt 4 - Nổ dây chuyền",
-                    spawnIntervalMin = 0.75f,
-                    spawnIntervalMax = 1.1f,
+                    spawnIntervalMin = 0.52f,
+                    spawnIntervalMax = 0.80f,
                     entries = new List<WaveEntry>
                     {
-                        new WaveEntry { kind = EnemyKind.Fast, count = 10 },
-                        new WaveEntry { kind = EnemyKind.Explosive, count = 6 },
-                        new WaveEntry { kind = EnemyKind.Shield, count = 3 }
+                        new WaveEntry { kind = EnemyKind.Fast, count = 12 },
+                        new WaveEntry { kind = EnemyKind.Explosive, count = 8 },
+                        new WaveEntry { kind = EnemyKind.Shield, count = 5 }
                     }
                 },
                 new WaveDef
                 {
                     waveNumber = 5,
                     label = "Đợt 5 - Hỗn hợp đông",
-                    spawnIntervalMin = 0.7f,
-                    spawnIntervalMax = 0.95f,
+                    spawnIntervalMin = 0.45f,
+                    spawnIntervalMax = 0.70f,
                     entries = new List<WaveEntry>
                     {
                         new WaveEntry { kind = EnemyKind.Normal, count = 14 },
-                        new WaveEntry { kind = EnemyKind.Fast, count = 8 },
-                        new WaveEntry { kind = EnemyKind.Armor, count = 4 },
-                        new WaveEntry { kind = EnemyKind.Shield, count = 4 },
-                        new WaveEntry { kind = EnemyKind.Explosive, count = 4 }
+                        new WaveEntry { kind = EnemyKind.Fast, count = 10 },
+                        new WaveEntry { kind = EnemyKind.Armor, count = 6 },
+                        new WaveEntry { kind = EnemyKind.Shield, count = 5 },
+                        new WaveEntry { kind = EnemyKind.Explosive, count = 5 }
                     }
                 },
                 new WaveDef
                 {
                     waveNumber = 6,
                     label = "Đợt 6 - Boss Rồng Tối",
-                    spawnIntervalMin = 0.8f,
-                    spawnIntervalMax = 1.2f,
+                    spawnIntervalMin = 0.60f,
+                    spawnIntervalMax = 0.90f,
                     entries = new List<WaveEntry>
                     {
                         new WaveEntry { kind = EnemyKind.Boss, count = 1 },
-                        new WaveEntry { kind = EnemyKind.Normal, count = 8 },
-                        new WaveEntry { kind = EnemyKind.Fast, count = 4 }
+                        new WaveEntry { kind = EnemyKind.Normal, count = 10 },
+                        new WaveEntry { kind = EnemyKind.Fast, count = 6 },
+                        new WaveEntry { kind = EnemyKind.Armor, count = 3 },
+                        new WaveEntry { kind = EnemyKind.Shield, count = 3 }
                     }
                 }
             };
 
             cfg.upgradeCards = new List<UpgradeCardDef>
             {
-                new UpgradeCardDef { id = UpgradeCardId.HeroDamage, title = "Sát thương +20%", description = "Tăng sát thương bắn nhịp Hero +20%", cost = 300, value = 0.20f },
-                new UpgradeCardDef { id = UpgradeCardId.TowerDamage, title = "Tháp +25%", description = "Tăng sát thương cả 2 tháp +25%", cost = 300, value = 0.25f },
-                new UpgradeCardDef { id = UpgradeCardId.WallMaxHp, title = "Máu thành +500", description = "Tăng máu tối đa và hồi ngay 500", cost = 250, value = 500f },
-                new UpgradeCardDef { id = UpgradeCardId.DurableChain, title = "Chuỗi bền", description = "Miss chỉ trừ 2 chuỗi thay vì 3", cost = 350, value = 2f },
-                new UpgradeCardDef { id = UpgradeCardId.UltimateDiscount, title = "Tối đa nhanh", description = "Kỹ năng tối đa tiêu 40 chuỗi thay 50", cost = 400, value = 40f }
+                new UpgradeCardDef { id = UpgradeCardId.HeroDamage, title = "Sát thương +20%", description = "Tăng sát thương bắn nhịp Hero +20%", cost = 240, value = 0.20f },
+                new UpgradeCardDef { id = UpgradeCardId.TowerDamage, title = "Tháp +25%", description = "Tăng sát thương cả 2 tháp +25%", cost = 280, value = 0.25f },
+                new UpgradeCardDef { id = UpgradeCardId.WallMaxHp, title = "Máu thành +500", description = "Tăng máu tối đa và hồi ngay 500", cost = 220, value = 500f },
+                new UpgradeCardDef { id = UpgradeCardId.DurableChain, title = "Chuỗi bền", description = "Miss chỉ trừ 2 chuỗi thay vì 3", cost = 300, value = 2f },
+                new UpgradeCardDef { id = UpgradeCardId.UltimateDiscount, title = "Tối đa nhanh", description = "Kỹ năng tối đa tiêu 40 chuỗi thay 50", cost = 340, value = 40f }
             };
 
             return cfg;

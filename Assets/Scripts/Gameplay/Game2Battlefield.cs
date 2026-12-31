@@ -13,10 +13,20 @@ namespace Game2.Gameplay
         // World coordinates for orthographicSize >= 8.25 (visible X always [-4.65, +4.65])
         public const float WallTopY = 3.20f;
         public const float WallFootY = 0.85f;
-        public const float SpawnY = -7.0f;
+        public const float EngageMinY = -3.75f;
+        public const float SpawnY = -6.8f;
         public const float LaneHalfWidth = 3.25f;
         public const float WorldWidth = 9.0f;
         public const int MaxParticlePoolSize = 110; // strictly <= 150 active particles
+
+        public float GetEffectiveEngageMinY()
+        {
+            if (_cam == null) return EngageMinY;
+            float camH = _cam.orthographicSize * 2f;
+            float camBottom = _cam.transform.position.y - _cam.orthographicSize;
+            float hudTopWorldY = camBottom + 0.195f * camH;
+            return Mathf.Max(EngageMinY, hudTopWorldY + 1.15f);
+        }
 
         private Transform _root;
         private SpriteRenderer _skySr, _mountainSr, _courtyardSr, _courtyardExtSr, _wallSr, _wallDangerSr, _heroSr;
@@ -61,11 +71,13 @@ namespace Game2.Gameplay
         private Sprite _towerCannonSprite;
 
         private readonly List<EnemyUnit> _enemyPool = new List<EnemyUnit>();
+        private readonly List<EnemyUnit> _activeEnemiesCache = new List<EnemyUnit>(32);
         private readonly List<ProjectileUnit> _bulletPool = new List<ProjectileUnit>();
         private readonly List<FxUnit> _fxPool = new List<FxUnit>();
         private readonly List<ParticleUnit> _particlePool = new List<ParticleUnit>();
         private readonly List<DamagePopup> _popupPool = new List<DamagePopup>();
         public readonly TowerSlotView[] Towers = new TowerSlotView[2];
+        public IReadOnlyList<EnemyUnit> EnemyPool => _enemyPool;
 
         private Sprite _whitePixelSprite;
         private Sprite _circleSprite;
@@ -385,10 +397,10 @@ namespace Game2.Gameplay
 
                 var shield = new GameObject("Shield").AddComponent<SpriteRenderer>();
                 shield.transform.SetParent(go.transform, false);
-                shield.transform.localPosition = new Vector3(0f, 0.65f, 0f);
-                shield.transform.localScale = Vector3.one * 0.48f;
+                shield.transform.localPosition = new Vector3(0f, 0.58f, 0f);
+                shield.transform.localScale = Vector3.one * 0.36f;
                 shield.sprite = Catalog.Get("fx_ice");
-                shield.color = new Color(0.35f, 0.85f, 1f, 0.68f);
+                shield.color = new Color(0.35f, 0.85f, 1f, 0.62f);
                 shield.sortingOrder = 7;
                 shield.enabled = false;
 
@@ -413,8 +425,8 @@ namespace Game2.Gameplay
 
                 var warnBgGo = new GameObject("ClimbWarningBg");
                 warnBgGo.transform.SetParent(go.transform, false);
-                warnBgGo.transform.localPosition = new Vector3(0f, 1.88f, 0f);
-                warnBgGo.transform.localScale = Vector3.one * 0.72f;
+                warnBgGo.transform.localPosition = new Vector3(0f, 1.72f, 0f);
+                warnBgGo.transform.localScale = Vector3.one * 0.48f;
                 var warnBg = warnBgGo.AddComponent<SpriteRenderer>();
                 warnBg.sprite = _solidDiscSprite;
                 warnBg.color = new Color(0.95f, 0.14f, 0.12f, 0.98f);
@@ -427,7 +439,7 @@ namespace Game2.Gameplay
                 var warnTmp = warnGo.AddComponent<TMPro.TextMeshPro>();
                 VietnameseFontHelper.ApplyTo(warnTmp);
                 warnTmp.text = "!";
-                warnTmp.fontSize = 7.6f;
+                warnTmp.fontSize = 5.4f;
                 warnTmp.fontStyle = TMPro.FontStyles.Bold;
                 warnTmp.color = new Color(1f, 0.96f, 0.33f, 1f);
                 warnTmp.outlineWidth = 0.26f;
@@ -687,8 +699,32 @@ namespace Game2.Gameplay
             ActiveFxCount = 0;
             ActiveParticleCount = 0;
             if (_rhythmRingRoot != null) _rhythmRingRoot.gameObject.SetActive(false);
+            ClearFloatingFeedback();
+        }
+
+        public void ClearFloatingFeedback()
+        {
+            _judgmentPopupTimer = 0f;
+            _chainDeltaTimer = 0f;
             if (_judgmentPopupSr != null) _judgmentPopupSr.enabled = false;
             if (_chainDeltaTmp != null) _chainDeltaTmp.gameObject.SetActive(false);
+            if (_overheatWorldRoot != null) _overheatWorldRoot.SetActive(false);
+            for (int i = 0; i < _popupPool.Count; i++)
+            {
+                _popupPool[i].Active = false;
+                _popupPool[i].Anchor = null;
+                if (_popupPool[i].Go != null) _popupPool[i].Go.SetActive(false);
+            }
+        }
+
+        public bool HasActiveFloatingFeedback()
+        {
+            if (_judgmentPopupSr != null && _judgmentPopupSr.enabled) return true;
+            if (_chainDeltaTmp != null && _chainDeltaTmp.gameObject.activeSelf) return true;
+            if (_overheatWorldRoot != null && _overheatWorldRoot.activeSelf) return true;
+            for (int i = 0; i < _popupPool.Count; i++)
+                if (_popupPool[i].Active) return true;
+            return false;
         }
 
         public void SetRhythmRingVisible(bool visible)
@@ -755,8 +791,8 @@ namespace Game2.Gameplay
                 e.HpBarRoot.gameObject.SetActive(def.kind != EnemyKind.Boss);
                 UpdateEnemyVisualTransform(e);
                 e.Go.SetActive(true);
-
-                RecountActive();
+                ActiveEnemyCount++;
+                if (ActiveEnemyCount > MaxEnemyCountSeen) MaxEnemyCountSeen = ActiveEnemyCount;
                 return e;
             }
             return null;
@@ -764,20 +800,51 @@ namespace Game2.Gameplay
 
         public List<EnemyUnit> GetActiveEnemies()
         {
-            var list = new List<EnemyUnit>(ActiveEnemyCount);
+            _activeEnemiesCache.Clear();
             for (int i = 0; i < _enemyPool.Count; i++)
-                if (_enemyPool[i].Active) list.Add(_enemyPool[i]);
-            return list;
+                if (_enemyPool[i].Active) _activeEnemiesCache.Add(_enemyPool[i]);
+            return _activeEnemiesCache;
         }
 
-        public EnemyUnit PickPriorityTarget()
+        public void ApplySoftSeparation(float dt)
         {
+            float maxStep = 1.85f * dt;
+            const float minDistX = 0.78f;
+            const float minDistY = 0.62f;
+
+            for (int i = 0; i < _enemyPool.Count; i++)
+            {
+                var a = _enemyPool[i];
+                if (!a.Active || a.Def.kind == EnemyKind.Boss) continue;
+                for (int j = i + 1; j < _enemyPool.Count; j++)
+                {
+                    var b = _enemyPool[j];
+                    if (!b.Active || b.Def.kind == EnemyKind.Boss) continue;
+
+                    if (!CombatRules.ComputeSoftSeparationDelta(a.X, a.Y, b.X, b.Y, minDistX, minDistY, maxStep, out float px, out float py))
+                        continue;
+
+                    a.X = Mathf.Clamp(a.X + px * 0.5f, -LaneHalfWidth, LaneHalfWidth);
+                    b.X = Mathf.Clamp(b.X - px * 0.5f, -LaneHalfWidth, LaneHalfWidth);
+
+                    if (a.Y < WallTopY - 0.15f)
+                        a.Y = Mathf.Clamp(a.Y + py * 0.5f, SpawnY, WallTopY);
+                    if (b.Y < WallTopY - 0.15f)
+                        b.Y = Mathf.Clamp(b.Y - py * 0.5f, SpawnY, WallTopY);
+                }
+            }
+        }
+
+        public EnemyUnit PickPriorityTarget(bool requireEngageZone = true)
+        {
+            float engageMinY = GetEffectiveEngageMinY();
             EnemyUnit best = null;
             float bestScore = float.MinValue;
             for (int i = 0; i < _enemyPool.Count; i++)
             {
                 var e = _enemyPool[i];
                 if (!e.Active) continue;
+                if (requireEngageZone && !CombatRules.IsTargetInEngageZone(e.Y, engageMinY)) continue;
                 float score = e.Y * 10f;
                 if (e.Def.kind == EnemyKind.Boss) score += 25f;
                 else if (e.HasShield) score += 12f;
@@ -801,7 +868,7 @@ namespace Game2.Gameplay
             _judgmentPopupSr.enabled = _judgmentPopupSr.sprite != null;
             float scale = grade == RhythmGrade.Great ? 0.50f : (grade == RhythmGrade.Miss ? 0.46f : 0.44f);
             _judgmentPopupSr.transform.localScale = Vector3.one * scale;
-            Vector3 jPos = new Vector3(Mathf.Clamp(_lastRingPos.x, -2.6f, 2.6f), Mathf.Clamp(_lastRingPos.y + 0.92f, -4.4f, 5.2f), 0f);
+            Vector3 jPos = new Vector3(Mathf.Clamp(_lastRingPos.x, -2.6f, 2.6f), Mathf.Clamp(_lastRingPos.y + 0.92f, -2.5f, 5.2f), 0f);
             _judgmentPopupSr.transform.position = jPos;
             _judgmentPopupSr.color = Color.white;
             _judgmentPopupTimer = 0.46f;
@@ -880,7 +947,8 @@ namespace Game2.Gameplay
                 b.Sr.color = fromHero ? (grade == RhythmGrade.Great ? new Color(1f, 0.92f, 0.35f) : Color.white) : (isCannon ? new Color(1f, 0.65f, 0.2f) : new Color(0.75f, 0.95f, 1f));
                 b.Go.transform.localScale = Vector3.one * (isCannon ? 0.22f : (fromHero ? 0.36f : 0.22f));
                 b.Go.SetActive(true);
-                RecountActive();
+                ActiveBulletCount++;
+                if (ActiveBulletCount > MaxBulletCountSeen) MaxBulletCountSeen = ActiveBulletCount;
                 return;
             }
         }
@@ -908,7 +976,8 @@ namespace Game2.Gameplay
                 fx.Go.transform.position = pos;
                 fx.Go.transform.localScale = fx.StartScale;
                 fx.Go.SetActive(true);
-                RecountActive();
+                ActiveFxCount++;
+                if (ActiveFxCount > MaxFxCountSeen) MaxFxCountSeen = ActiveFxCount;
                 return;
             }
         }
@@ -938,7 +1007,8 @@ namespace Game2.Gameplay
                 pt.Go.transform.localScale = startScale;
                 pt.Go.transform.rotation = Quaternion.identity;
                 pt.Go.SetActive(true);
-                RecountActive();
+                ActiveParticleCount++;
+                if (ActiveParticleCount > MaxParticleCountSeen) MaxParticleCountSeen = ActiveParticleCount;
                 return;
             }
         }
@@ -972,7 +1042,8 @@ namespace Game2.Gameplay
                 float angle = Mathf.Atan2(diff.y, diff.x) * Mathf.Rad2Deg;
                 pt.Go.transform.rotation = Quaternion.Euler(0, 0, angle);
                 pt.Go.SetActive(true);
-                RecountActive();
+                ActiveParticleCount++;
+                if (ActiveParticleCount > MaxParticleCountSeen) MaxParticleCountSeen = ActiveParticleCount;
                 return;
             }
         }
@@ -1089,8 +1160,9 @@ namespace Game2.Gameplay
             if (_ultSeqPhase == 0 && _ultSeqAge >= 0.07f)
             {
                 _ultSeqPhase = 1;
-                // Phase 2: Ground scorch crater + white-hot core + fireball + starburst + DOUBLE elliptical ground shockwaves + 14 rays + 8 tumbling debris chunks
+                // Phase 2: Ground scorch crater + deep contrast halo + white-hot core + fireball + starburst + DOUBLE elliptical ground shockwaves + 14 rays + 8 tumbling debris chunks
                 SpawnParticle(_circleSprite, _ultCenter, Vector3.zero, 0.85f, new Vector3(1.20f, 0.75f, 1f), new Vector3(3.10f, 1.85f, 1f), new Color(0.14f, 0.07f, 0.04f, 0.62f), new Color(0.08f, 0.06f, 0.05f, 0f), 29, 0f);
+                SpawnParticle(_ringThickSprite, _ultCenter, Vector3.zero, 0.36f, new Vector3(0.65f, 0.42f, 1f), new Vector3(2.95f, 1.82f, 1f), new Color(0.09f, 0.06f, 0.22f, 0.78f), new Color(0.06f, 0.05f, 0.14f, 0f), 32, 0f);
                 SpawnParticle(_solidDiscSprite, _ultCenter, Vector3.zero, 0.20f, Vector3.one * 0.45f, Vector3.one * 1.85f, new Color(1f, 0.99f, 0.92f, 0.96f), new Color(1f, 0.72f, 0.22f, 0f), 36, 0f);
                 SpawnFx("fx_explosion", _ultCenter, 0.36f, 0.40f, 1.35f, new Color(1f, 0.86f, 0.48f, 0.96f), false, 33);
                 SpawnFx("fx_ultimate", _ultCenter, 0.44f, 0.48f, 1.65f, Color.white, false, 34);
@@ -1176,7 +1248,25 @@ namespace Game2.Gameplay
                 p.Tmp.text = dmg.ToString();
                 p.Tmp.fontSize = 5.4f;
                 p.Tmp.color = color;
-                p.Go.transform.position = enemy.Go.transform.position + new Vector3(UnityEngine.Random.Range(-0.28f, 0.28f), 1.38f, 0f);
+
+                Vector3 basePos = enemy.Go.transform.position + new Vector3(0f, 1.38f, 0f);
+                basePos.y = Mathf.Max(basePos.y, -3.5f);
+                int nearCount = 0;
+                for (int k = 0; k < _popupPool.Count; k++)
+                {
+                    var o = _popupPool[k];
+                    if (o == p || !o.Active) continue;
+                    if (Vector2.Distance(o.Go.transform.position, basePos) < 0.65f)
+                        nearCount++;
+                }
+                if (nearCount > 0)
+                {
+                    float side = (nearCount % 2 == 1) ? 1f : -1f;
+                    int tier = (nearCount + 1) / 2;
+                    basePos.x = Mathf.Clamp(basePos.x + side * 0.42f * tier, -3.2f, 3.2f);
+                    basePos.y += 0.34f * tier;
+                }
+                p.Go.transform.position = basePos;
                 p.Go.SetActive(true);
                 return;
             }
@@ -1257,7 +1347,7 @@ namespace Game2.Gameplay
                     }
                     else
                     {
-                        _lastRingPos = new Vector3(0f, -2.6f, 0f);
+                        _lastRingPos = new Vector3(0f, -1.5f, 0f);
                     }
                     _rhythmRingRoot.position = _lastRingPos;
 
@@ -1424,32 +1514,33 @@ namespace Game2.Gameplay
             if (telegraphActive)
             {
                 float p = Mathf.Clamp01(progress01);
-                // Place Slam Danger Zone & Telegraph Bar on the WALL face/foot cleanly ABOVE boss horns!
-                float zoneY = Mathf.Clamp(Mathf.Max(WallFootY + 0.95f, boss.Y + 3.85f), WallFootY + 0.85f, WallTopY - 0.10f);
-                Vector3 zonePos = new Vector3(Mathf.Clamp(boss.X, -2.5f, 2.5f), zoneY, 0f);
+                // Ground Slam Danger Zone cleanly at the wall foot (below the wooden gate crest)
+                float zoneY = WallFootY + 0.12f;
+                Vector3 zonePos = new Vector3(Mathf.Clamp(boss.X, -2.2f, 2.2f), zoneY, 0f);
 
                 if (boss.BossSlamZoneRoot != null)
                 {
                     boss.BossSlamZoneRoot.SetActive(true);
                     boss.BossSlamZoneRoot.transform.position = zonePos;
-                    float flash = 0.22f + 0.18f * Mathf.Abs(Mathf.Sin(animTime * 10f));
+                    float flash = 0.18f + 0.10f * Mathf.Abs(Mathf.Sin(animTime * 9f));
                     if (boss.BossSlamZoneFill != null)
                     {
-                        boss.BossSlamZoneFill.color = new Color(0.95f, 0.10f, 0.10f, flash);
-                        float fw = 3.2f + p * 0.6f;
-                        boss.BossSlamZoneFill.transform.localScale = new Vector3(fw, fw * 0.34f, 1f);
+                        // Expanding inner charge fill matching telegraph progress
+                        boss.BossSlamZoneFill.color = new Color(0.88f, 0.10f, 0.10f, 0.24f + p * flash);
+                        float fw = Mathf.Lerp(1.0f, 3.0f, p);
+                        boss.BossSlamZoneFill.transform.localScale = new Vector3(fw, fw * 0.24f, 1f);
                     }
                     if (boss.BossSlamZoneRing != null)
                     {
-                        float rw = 3.4f + p * 0.85f;
-                        boss.BossSlamZoneRing.transform.localScale = new Vector3(rw, rw * 0.35f, 1f);
-                        boss.BossSlamZoneRing.color = new Color(1f, 0.28f, 0.14f, 0.75f + 0.25f * Mathf.Abs(Mathf.Sin(animTime * 9f)));
+                        float rw = 3.10f + 0.14f * Mathf.Sin(animTime * 8f);
+                        boss.BossSlamZoneRing.transform.localScale = new Vector3(rw, rw * 0.24f, 1f);
+                        boss.BossSlamZoneRing.color = new Color(0.95f, 0.24f, 0.14f, 0.62f + 0.26f * Mathf.Abs(Mathf.Sin(animTime * 9f)));
                     }
                 }
                 if (boss.BossTelegraphRoot != null)
                 {
                     boss.BossTelegraphRoot.SetActive(true);
-                    boss.BossTelegraphRoot.transform.position = zonePos + new Vector3(0f, 0.62f, 0f);
+                    boss.BossTelegraphRoot.transform.position = zonePos + new Vector3(0f, 0.72f, 0f);
                     if (boss.BossTelegraphBarFill != null)
                     {
                         float w = 2.10f * Mathf.Max(0.02f, p);
@@ -1519,21 +1610,32 @@ namespace Game2.Gameplay
             if (isClimbingNonBoss)
             {
                 bool atTop = e.Y >= WallTopY - 0.60f;
-                e.Shadow.color = new Color(0f, 0f, 0f, 0.78f);
-                e.Shadow.transform.localScale = new Vector3(1.42f, 0.46f, 1f);
+                e.Shadow.transform.localPosition = new Vector3(0f, 0.14f, 0f);
+                e.Shadow.color = new Color(0f, 0f, 0f, 0.84f);
+                e.Shadow.transform.localScale = new Vector3(1.32f, 0.42f, 1f);
+                if (e.OutlineBackdrop != null)
+                {
+                    e.OutlineBackdrop.enabled = true;
+                    e.OutlineBackdrop.sprite = e.Body.sprite;
+                    e.OutlineBackdrop.transform.localPosition = new Vector3(0f, -0.04f, 0f);
+                    e.OutlineBackdrop.transform.localScale = Vector3.one * 1.07f;
+                    e.OutlineBackdrop.color = new Color(0.04f, 0.05f, 0.08f, 0.85f);
+                    e.OutlineBackdrop.sortingOrder = order - 1;
+                }
                 if (e.ClimbHalo != null)
                 {
                     e.ClimbHalo.enabled = true;
+                    e.ClimbHalo.transform.localScale = Vector3.one * 1.42f;
                     e.ClimbHalo.sortingOrder = order - 1;
-                    float pulse = 0.52f + 0.30f * Mathf.Abs(Mathf.Sin(e.AnimTimer * 2.5f));
+                    float pulse = 0.36f + 0.22f * Mathf.Abs(Mathf.Sin(e.AnimTimer * 2.5f));
                     e.ClimbHalo.color = atTop
                         ? new Color(1f, 0.24f, 0.14f, pulse)
-                        : new Color(1f, 0.76f, 0.24f, 0.56f);
+                        : new Color(1f, 0.76f, 0.24f, 0.44f);
                 }
                 if (e.ClimbWarningBg != null)
                 {
                     e.ClimbWarningBg.gameObject.SetActive(true);
-                    float wScale = atTop ? 0.86f : 0.70f;
+                    float wScale = atTop ? 0.58f : 0.48f;
                     e.ClimbWarningBg.transform.localScale = Vector3.one * wScale;
                     e.ClimbWarningBg.color = atTop
                         ? new Color(1f, 0.14f, 0.12f, 1f)
@@ -1544,6 +1646,7 @@ namespace Game2.Gameplay
             }
             else if (e.Def.kind == EnemyKind.Boss)
             {
+                e.Shadow.transform.localPosition = new Vector3(0f, 0.06f, 0f);
                 e.Shadow.color = new Color(0f, 0f, 0f, 0.72f);
                 e.Shadow.transform.localScale = new Vector3(2.25f, 0.56f, 1f);
                 if (e.ClimbHalo != null) e.ClimbHalo.enabled = false;
@@ -1552,6 +1655,7 @@ namespace Game2.Gameplay
             else if (e.Def.kind == EnemyKind.Armor)
             {
                 // Stronger contact shadow grounding stone golem firmly off grey stone floor
+                e.Shadow.transform.localPosition = new Vector3(0f, 0.06f, 0f);
                 e.Shadow.color = new Color(0f, 0f, 0f, 0.80f);
                 e.Shadow.transform.localScale = new Vector3(1.52f, 0.48f, 1f);
                 if (e.ClimbHalo != null) e.ClimbHalo.enabled = false;
@@ -1559,8 +1663,10 @@ namespace Game2.Gameplay
             }
             else
             {
+                e.Shadow.transform.localPosition = new Vector3(0f, 0.06f, 0f);
                 e.Shadow.color = new Color(0f, 0f, 0f, 0.58f);
                 e.Shadow.transform.localScale = new Vector3(1.28f, 0.38f, 1f);
+                if (e.OutlineBackdrop != null) e.OutlineBackdrop.enabled = false;
                 if (e.ClimbHalo != null) e.ClimbHalo.enabled = false;
                 if (e.ClimbWarningBg != null) e.ClimbWarningBg.gameObject.SetActive(false);
             }

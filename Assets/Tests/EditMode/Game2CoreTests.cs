@@ -316,5 +316,84 @@ namespace Game2.Tests
             Assert.AreEqual(1, chain.GoodCount);
             Assert.AreEqual(1, chain.MissCount);
         }
+
+        [Test]
+        public void CombatRules_EngageZone_BlocksTargetsBelowHudThreshold()
+        {
+            const float engageMinY = -3.75f;
+            Assert.IsFalse(CombatRules.IsTargetInEngageZone(-6.8f, engageMinY));
+            Assert.IsFalse(CombatRules.IsTargetInEngageZone(-4.5f, engageMinY));
+            Assert.IsFalse(CombatRules.IsTargetInEngageZone(-3.76f, engageMinY));
+            Assert.IsTrue(CombatRules.IsTargetInEngageZone(-3.75f, engageMinY));
+            Assert.IsTrue(CombatRules.IsTargetInEngageZone(0.0f, engageMinY));
+            Assert.IsTrue(CombatRules.IsTargetInEngageZone(3.2f, engageMinY));
+        }
+
+        [Test]
+        public void Economy_Wave1RealGold_CanAffordAtLeastOneCard_CannotBuyAllThree()
+        {
+            var cfg = GameConfigData.CreateDefault();
+            var wave1 = cfg.waves[0];
+            int earned = 0;
+            for (int i = 0; i < wave1.entries.Count; i++)
+            {
+                var def = cfg.GetEnemy(wave1.entries[i].kind);
+                earned += def.goldReward * wave1.entries[i].count;
+            }
+            int goldAfterWave1 = cfg.startBattleGold + earned;
+
+            var purchases = new System.Collections.Generic.Dictionary<UpgradeCardId, int>();
+            var offers = UpgradeOfferRules.BuildThreeOffers(cfg, purchases, 1, TowerKind.MachineGun, 0, TowerKind.None, cfg.baseWallMaxHp, cfg.baseWallMaxHp, 0);
+            Assert.AreEqual(3, offers.Count);
+
+            int affordableCount = 0;
+            int totalCostAllThree = 0;
+            for (int i = 0; i < offers.Count; i++)
+            {
+                if (goldAfterWave1 >= offers[i].Cost) affordableCount++;
+                totalCostAllThree += offers[i].Cost;
+            }
+
+            Assert.GreaterOrEqual(affordableCount, 1, $"Wave 1 gold ({goldAfterWave1}) must buy at least 1 card");
+            Assert.Less(goldAfterWave1, totalCostAllThree, $"Wave 1 gold ({goldAfterWave1}) must not buy all 3 cards ({totalCostAllThree})");
+        }
+
+        [Test]
+        public void WaveConfig_SixWaves_HaveEscalatingEnemyPressure()
+        {
+            var cfg = GameConfigData.CreateDefault();
+            Assert.AreEqual(6, cfg.waves.Count);
+
+            int[] totals = new int[6];
+            for (int w = 0; w < 6; w++)
+            {
+                int sum = 0;
+                for (int i = 0; i < cfg.waves[w].entries.Count; i++)
+                    sum += cfg.waves[w].entries[i].count;
+                totals[w] = sum;
+            }
+
+            Assert.Greater(totals[1], totals[0], "Wave 2 should have more enemies than Wave 1");
+            Assert.GreaterOrEqual(totals[4], 30, "Wave 5 should deliver high horde pressure");
+            Assert.AreEqual(EnemyKind.Boss, cfg.waves[5].entries[0].kind, "Wave 6 must lead with Boss");
+            Assert.GreaterOrEqual(cfg.GetEnemy(EnemyKind.Boss).maxHp, 6000f, "Boss HP should survive long enough for telegraph & stun");
+        }
+
+        [Test]
+        public void CombatRules_SoftSeparation_PushesOverlappingUnitsWithoutExceedingBounds()
+        {
+            bool separated = CombatRules.ComputeSoftSeparationDelta(
+                0.0f, 0.0f, 0.1f, 0.05f, 0.78f, 0.62f, 0.06f, out float px, out float py);
+            Assert.IsTrue(separated);
+            Assert.Less(px, 0f, "Unit A left of B should be pushed further left");
+            float mag = UnityEngine.Mathf.Sqrt(px * px + py * py);
+            Assert.LessOrEqual(mag, 0.0605f, "Push magnitude must respect maxStep bound");
+
+            bool farApart = CombatRules.ComputeSoftSeparationDelta(
+                0.0f, 0.0f, 2.0f, 0.0f, 0.78f, 0.62f, 0.06f, out float fx, out float fy);
+            Assert.IsFalse(farApart);
+            Assert.AreEqual(0f, fx);
+            Assert.AreEqual(0f, fy);
+        }
     }
 }

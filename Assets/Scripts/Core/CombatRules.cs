@@ -112,5 +112,63 @@ namespace Game2.Core
         {
             return allWavesSpawned && aliveEnemies <= 0 && bossDead;
         }
+
+        public static bool IsTargetInEngageZone(float enemyY, float engageMinY)
+        {
+            return enemyY >= engageMinY;
+        }
+
+        public static bool ComputeSoftSeparationDelta(
+            float ax,
+            float ay,
+            float bx,
+            float by,
+            float minDistX,
+            float minDistY,
+            float maxStep,
+            out float pushX,
+            out float pushY)
+        {
+            pushX = 0f;
+            pushY = 0f;
+            if (minDistX <= 0.001f || minDistY <= 0.001f || maxStep <= 0f)
+                return false;
+
+            float dx = ax - bx;
+            float dy = ay - by;
+            float nx = dx / minDistX;
+            float ny = dy / minDistY;
+            float distSq = nx * nx + ny * ny;
+            if (distSq >= 1f)
+                return false;
+
+            if (distSq < 0.0001f)
+            {
+                // Deterministic tie-breaker when two units overlap identically
+                pushX = maxStep * 0.65f;
+                pushY = -maxStep * 0.12f;
+                return true;
+            }
+
+            float dist = (float)System.Math.Sqrt(distSq);
+            float overlap = 1f - dist;
+            float dirX = nx / dist;
+            float dirY = ny / dist;
+
+            // Favor horizontal lane separation over vertical push to avoid climbing jitter
+            float rawX = dirX * overlap * minDistX * 0.55f;
+            float rawY = dirY * overlap * minDistY * 0.25f;
+            float mag = (float)System.Math.Sqrt(rawX * rawX + rawY * rawY);
+            if (mag > maxStep)
+            {
+                float s = maxStep / mag;
+                rawX *= s;
+                rawY *= s;
+            }
+
+            pushX = rawX;
+            pushY = rawY;
+            return true;
+        }
     }
 }

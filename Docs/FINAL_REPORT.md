@@ -1,121 +1,173 @@
-# BÁO CÁO GAME 2 — THỦ THÀNH NHỊP BẮN — VÒNG 6
+# BÁO CÁO GAME 2 — THỦ THÀNH NHỊP BẮN — VÒNG 7
 
-## 1. Project, branch và commit
-- **Project:** `D:\Projects\Game2_ThuThanhNhipBan` (độc lập, không đụng SquadZero)
+## 1. Project, branch, commit và link GitHub
+- **Project:** `D:\Projects\Game2_ThuThanhNhipBan` (game thứ hai độc lập, không đụng SquadZero)
 - **Repo:** `https://github.com/tranquocthangqnu/Game2_ThuThanhNhipBan`
-- **Branch:** `feat/game2-prototype-v1` (không merge `main`, không build APK/AAB)
-- **Commit bắt đầu vòng 6:** `3a1a258` (`fix(game2): round 5 safe area rhythm UI and telegraphs`)
-- **Commit kết thúc vòng 6:** *(ghi chính xác trong tin nhắn phản hồi ngay sau khi commit/push)*
+- **Branch:** `feat/game2-prototype-v1` (chưa merge `main`)
+- **Commit bắt đầu vòng 7:** `7749c50` (`fix(game2): round 6 rhythm scale ultimate boss readability`)
+- **Commit kết thúc vòng 7:** *(ghi chính xác trong tin nhắn phản hồi sau khi commit/push cùng link GitHub commit)*
 - **Scene chính:** `Assets/Scenes/Main.unity` (`SampleScene.unity` giữ nguyên không sửa)
+- **Unity / Package:** `6000.7.0f1`, URP 2D, Android portrait, `com.game2.thuthanhnhipban`
 
-## 2. Kết quả kiểm kê trước khi sửa
-- Khớp hoàn toàn điều kiện bắt đầu: project `D:\Projects\Game2_ThuThanhNhipBan`, branch `feat/game2-prototype-v1`, HEAD `3a1a258`, cây làm việc sạch, `Assets/Scenes/Main.unity` tồn tại.
-- Gói vòng 6 đủ `PROMPT_ANTI_GAME2_VONG6.md`, 2 ảnh đánh giá vòng 5 (`ANH_DANH_GIA_VONG5_1.jpg`, `ANH_DANH_GIA_VONG5_2.jpg`) và 3 ảnh mẫu (`ANH_MAU_GAME2_THANH_HOAN_CHINH.webp`, `ANH_MAU_GAME2_THANH_KIN_QUAI_LEO.webp`, `ANH_MAU_SANH_GAME2.webp`).
-- Môi trường: Unity `6000.7.0f1` (`D:\unity\6000.7.0f1\Editor\Unity.exe`), URP 2D, Android portrait, `CanvasScaler = ScaleWithScreenSize (1080×1920, matchWidthOrHeight = 0.0f)`, `ffmpeg 8.1` tại `C:\Windows\System32\ffmpeg.exe`.
-- Số đo kích thước vòng 5 ở 9:16 (`orthographicSize = 8.25`, bề rộng khung nhìn thế giới `9.30` đơn vị `[-4.65, +4.65]`):
-  - Vòng nhịp giữa sân cũ: `_ringBackDisc = 2.05` đơn vị (`22,0%` chiều rộng), `_ringContractingHalo` tối đa `3.255` đơn vị (`35,0%` chiều rộng), kèm sprite `fx_rhythm_ring` nền mờ che quái/boss.
-  - Nút `NHỊP` cũ góc dưới phải: anchor `(0.75..0.97)` = `22,0%` chiều rộng, thêm `_rhythmBtnRing` dùng cùng `fx_rhythm_ring` co giãn `1.22x` (`26,8%` chiều rộng) gây cảm giác có hai vòng nhịp.
-- Asset phát hiện: `boss_climb_01..04.png` có tông xám nhạt kém uy lực so với `boss_dragon.png`; `enemy_armor.png` (quái đá xám) thiếu viền tối và điểm sáng tách khỏi nền `bg_stone_courtyard.png`; sprite `wall_damaged` vẫn được giữ trong repo nhưng gameplay khóa `bg_wall_front` kín mặt dưới. Không thiếu asset thiết yếu, không xóa asset, không cài package mới, không làm model 3D.
+## 2. Kết quả kiểm kê và cấu hình trước khi sửa
+- Đã kiểm tra khớp đầy đủ trước khi sửa: project `D:\Projects\Game2_ThuThanhNhipBan`, branch `feat/game2-prototype-v1`, HEAD `7749c50bab39e5e98d19e24ca261544023986095`, cây làm việc sạch, `Assets/Scenes/Main.unity` tồn tại.
+- Đã giải nén và đọc đủ gói `GAME2_VONG7_GUI_ANTIGRAVITY.zip` gồm `PROMPT_ANTI_GAME2_VONG7.md`, `DANH_GIA_GEMINI_VONG6.md`, 2 ảnh ghép đánh giá vòng 6 (`ANH_DANH_GIA_VONG6_1.jpg`, `ANH_DANH_GIA_VONG6_2.jpg`), `ANH_KHUNG_HINH_VIDEO_VONG6.jpg` và 3 ảnh mẫu (`ANH_MAU_GAME2_THANH_HOAN_CHINH.webp`, `ANH_MAU_GAME2_THANH_KIN_QUAI_LEO.webp`, `ANH_MAU_SANH_GAME2.webp`).
+- Nguyên nhân gốc phát hiện qua kiểm kê vòng 6:
+  1. `SpawnY = -7.0f`, `PickPriorityTarget()` không lọc vùng giao tranh → ở 9:16 (mép trên HUD đáy ≈ `-5.03` world Y), quái bị khóa và bắn chết ngay phía sau HUD đáy, làm đợt 2–5 trống sân và vòng nhịp/chữ `GREAT` đè lên HUD đáy.
+  2. `Game2UIController.RefreshCurrentView()` không gọi `RollUpgradeOffers()` sau khi mua, kết hợp giá thẻ `300/300/250` (Pháo `300`) khiến hết đợt 1 video vòng 6 còn `66` vàng và màn nâng cấp không mua được thẻ.
+  3. `Game2GameManager` không dọn chữ nổi khi chuyển sang `Upgrade`, khiến `+2 CHUỖI GREAT` lọt phía sau modal nâng cấp.
+  4. `SafeAreaFitter` chỉ dựa vào `Screen.safeArea` với đệm đáy tối thiểu `16px` và đệm đỉnh `0px`, nên sảnh `9:19.5`/`9:20` bị sát mép.
+  5. `CreateLockChainBadgeSprite()` vẽ hai đường xích chéo góc tạo dấu X lớn như lỗi tài nguyên.
+  6. `CLEAN_PERF` vòng 6 trong Unity Editor: `57,1 FPS`, `P95 = 16,82 ms` do `new List<float>(_frameTimesMs)` mỗi frame, `GetActiveEnemies()` cấp phát list mới mỗi lần gọi, cập nhật text UI cả ở màn ẩn, gọi `CreateBeveledPillSprite()` trong `RefreshCurrentView()` và `RecountActive()` lặp toàn pool mỗi khi sinh hạt.
+  7. `ProjectSettings.asset` trước đó là Mono (`scriptingBackend: Android = 0`) và ARMv7 (`AndroidTargetArchitectures = 1`).
+- Toàn bộ cơ chế khóa cứng được giữ nguyên: tự ngắm, 1 hành động nhịp chính, Great `≤90 ms` (150%, +2), Good `91–210 ms` (100%, +1), Miss `>210 ms` (50%, −3 chuỗi, quá nhiệt `0.4s`), mốc `10/25/50/100`, Ultimate tiêu `50` chuỗi (giảm còn `40` nếu mua thẻ), 6 đợt, 5 loại quái + 1 boss nhỏ, 2 ô tháp cố định, 3 loại tiền tách biệt, thành kín mặt dưới.
 
-## 3. Từng lỗi vòng 5 đã sửa trong vòng 6
-*(Khóa nguyên phần vòng 5 đã đạt: hai tháp trọn ở 9:16/9:19.5/9:20, sảnh không cắt, thành kín dưới, nâng cấp giữa đợt đúng 3 thẻ lớn, Pause/Cài đặt/Bản đồ chương rõ, Pause dừng thật, toàn bộ cơ chế nhịp Great/Good/Miss, mốc chuỗi 10/25/50/100, giá nâng cấp và phần thưởng trong `game2_config.json` không đổi.)*
+## 3. Từng lỗi vòng 6 đã sửa trong vòng 7
+1. **Vùng giao tranh, mật độ đợt 2–5 và áp lực lên thành (`CombatRules.cs`, `Game2Battlefield.cs`, `Game2GameManager.cs`):**
+   - Thêm `CombatRules.IsTargetInEngageZone(enemyY, engageMinY)` và `Game2Battlefield.GetEffectiveEngageMinY()` (`Max(EngageMinY = -3.75f, hudTopWorldY + 1.15f)`).
+   - Hero, 2 tháp, Ricochet, Sét chuỗi, Cannon AoE, Pierce, Ultimate và nổ dây chuyền đều chỉ khóa/gây sát thương khi quái đã tiến vào sân rõ ràng phía trên HUD đáy. Không phạt Miss/quá nhiệt nếu chưa có mục tiêu hợp lệ.
+   - Đợt 1–6 dùng **mảng 5 làn xáo trộn** (`-2.70, -1.35, 0.0, +1.35, +2.70` + jitter `±0.22`) và **cụm mở đầu** ngay đầu mỗi đợt (đợt 6: Boss giữa sân + 3 hộ vệ hai bên). Quái mới xuất hiện tiến nhanh vào sân (`max(moveSpeed×1.45, 1.65)`), sau đó đi tốc độ chiến đấu thường.
+   - Sinh quái **theo đợt dâng/tràn** (`2–3` quái/nhịp ở giữa và cuối đợt từ đợt 2–5) và nâng máu/tốc độ/số lượng quái (chi tiết ở mục 4).
+   - Trong trận thật 103,33s, **máu thành giảm thật từ `5000 → 4925` (đợt 1) → `4700` (đợt 3) → `4515` (đợt 5)**; đỉnh quái đồng thời đợt 1–6 đạt **`10 / 7 / 15 / 10 / 17 / 12`**, không còn trống sân đợt 2–5.
+2. **Kinh tế vàng đợt 1 và các đợt sau (`GameConfigData.cs`, `game2_config.json`, `Game2UIController.cs`):**
+   - Đồng bộ 100% giữa `GameConfigData.CreateDefault()` và `Assets/Resources/Config/game2_config.json`.
+   - Đợt 1 có `14` quái thường (`150 + 14×16 = 374` vàng thật khi kết thúc đợt 1). 3 thẻ mở màn có giá `240 / 260 / 220` — người chơi mua được ngay ít nhất 1 thẻ (trận thật mua `Xây Tháp Pháo Nổ 260`, còn `114` vàng, không thể mua hết cả 3 thẻ `720` vàng).
+   - Sửa lỗi thẻ nâng cấp cũ không cập nhật sau khi mua: gọi `RollUpgradeOffers()` ngay trong `RefreshCurrentView()` khi đang ở `Upgrade`, và gọi `RefreshCurrentView()` ngay sau `TryBuyBetweenWaveOffer()`. Ảnh `09b_Upgrade_AfterBuy_LowGold_9x16.png` chứng minh thẻ giữa chuyển sang `Nâng Tháp Súng Máy (Lv.1 → Lv.2, 180 Vàng)` và cả 3 nút mờ kèm `Thiếu 126 / 66 / 106 Vàng`.
+3. **Dọn popup chữ nổi khi mở modal (`Game2Battlefield.cs`, `Game2GameManager.cs`):**
+   - Thêm `ClearFloatingFeedback()` tắt toàn bộ `JudgmentPopup`, `ChainDeltaCallout`, `OverheatWorldBar` và `_popupPool`; tự gọi khi chuyển sang `Upgrade`, `Victory`, `Defeat`, `Lobby`.
+   - Xác minh trực tiếp trong trận thật: `UPGRADE_POPUPS_CLEAN=TRUE wave1Gold=374` (ảnh `09_Upgrade_AfterWave1_RealGold_CleanBg_9x16.png` sạch hoàn toàn).
+4. **Đàn quái sạch hơn, tách mềm, quái leo, Boss telegraph & Ultimate (`CombatRules.cs`, `Game2Battlefield.cs`):**
+   - Thêm `CombatRules.ComputeSoftSeparationDelta(...)` và `ApplySoftSeparation(dt)` (`minDistX = 0.78`, `minDistY = 0.62`, `maxStep = 1.85×dt`) ưu tiên tách ngang để giảm chồng đè mà không gây rung/xuyên thành.
+   - Thu gọn khiên lục giác (`0.48 → 0.36`, alpha `0.62`), thu gọn dấu `!` quái leo (`0.72/0.86 → 0.48/0.58`), thêm viền bóng tối + bóng tiếp xúc đậm hơn khi quái bám mặt thành (`alpha 0.84`).
+   - Đặt elip vùng đập thành Boss gọn sát chân tường (`WallFootY + 0.12f`, `fw 1.0..3.0`, `rw 3.10`, tỉ lệ dọc `0.24`), thêm vòng tương phản tối dưới lõi nổ Ultimate và xếp lệch số sát thương đồng thời (`AddDamagePopup`) để tránh chồng số.
+5. **Safe area sảnh, bỏ dấu X lớn, tăng tương phản nút & dọn toast (`SafeAreaFitter.cs`, `Game2UIController.cs`):**
+   - `SafeAreaFitter` đảm bảo đệm tối thiểu `top 3,6% / bottom 2,6%` cho màn hình dài (`height/width ≥ 1,95`, gồm `9:19.5` và `9:20`), `top 0,8% / bottom 1,0%` cho `9:16`; bổ sung override độ phân giải cho capture PNG để ảnh `9:19.5`/`9:20` phản ánh đúng đệm safe area thật.
+   - Viết lại `CreateLockChainBadgeSprite()`: **bỏ hoàn toàn dấu X chéo góc**, thay bằng xích ngang kim loại + nền tròn tối + ổ khóa vàng có lỗ khóa rõ ràng.
+   - Tăng kích thước & tương phản nhãn phụ hai bên sảnh (`CHƯƠNG MAP`, `QUÀ NGÀY`, `SỰ KIỆN (Khóa)`, `XẾP HẠNG (Khóa)`); đổi nút **`Cài đặt`** trong Pause sang màu cam vàng nổi bật `(0.88, 0.56, 0.12)`; tăng cỡ chữ mô tả/giá/cấp trên thẻ nâng cấp và ô thống kê kết quả.
+   - Thêm `HideToast()` trong `OnStateChanged()` để toast khóa không tràn sang màn `Nhân vật & Súng`/`Tháp & Thành`; dời `_perfMiniText` sang góc trên phải dưới nút `ĐỢT` để không chồng lên cảnh báo `THÀNH NGUY HIỂM!`.
+6. **Chụp bổ sung 3 màn con ở 9:19.5:** `05_Character_Gun_9x19_5.png`, `06_Tower_Wall_9x19_5.png`, `07_Chapter_Map_9x19_5.png` — đều sạch toast, đồng bộ khung vàng xanh, chữ rõ không cắt dấu, mục khóa mờ + khóa/xích.
+7. **Video trận thật liên tục đủ 6 đợt + Boss + Victory:**
+   - Sửa vòng lặp quay video trong `Game2CaptureBootstrap.cs`: đưa `ApplySafeAreasForSize(W, H)` ra ngoài vòng lặp, dùng `yield return null;` kết hợp `_cam.Render()` và log `VIDEO_PROGRESS` mỗi `300` frame.
+   - Quay **1 video duy nhất liên tục không cắt** `Game2_Vong7_RealMatch_6Waves_Boss_30fps_9x16.mp4`: `103,33s` (`3.100` frame, `720×1280`, `30 FPS`, `40.563.876` bytes), đi trọn từ sảnh → CHƠI → đợt 1 → nâng cấp mua thật → đợt 2–5 → đợt 6 Boss (điểm yếu/choáng) → Victory.
+8. **Tối ưu không cấp phát & build APK Android không Development (`Game2AndroidBuilder.cs`):**
+   - Dùng `EnemyPool` trực tiếp trong hot loops (`TickBattle`, `FireHeroShot`, `TryCastUltimate`, `ResolveProjectileImpact`, nổ dây chuyền), `_activeEnemiesCache`, `_frameTimesScratch`, dirty-check cho text HUD trận, cache sprite header Victory/Defeat, bỏ gọi `RecountActive()` lặp trong từng lần sinh hạt.
+   - Build thành công 1 APK Release (**IL2CPP + ARM64, Development = false**). Không tự cài lên điện thoại.
 
-1. **Thu gọn vòng nhịp & tách vai trò nút `NHỊP`:**
-   - Tắt sprite nền đục `fx_rhythm_ring` trên vòng nhịp mục tiêu; chỉ giữ vòng thủ tục trong suốt sắc nét: nền tối nhẹ `0.94` (`10,1%` rộng), vòng Good `0.90` (`9,7%`), vòng Great `0.52` (`5,6%`), tâm vàng `0.13`, vòng co ngoài `1.44 → 0.46` (`15,5% → 4,9%` chiều rộng ở 9:16 — nhỏ hơn một nửa so với `35,0%` vòng 5).
-   - Thu nhỏ thanh quá nhiệt thế giới dưới vòng nhịp (`width 1.45`, nhãn `3.0`).
-   - Chữ `GOOD/GREAT/MISS` và `+1/+2/−3 CHUỖI` đặt gọn phía trên vòng nhịp, thời gian hiện rút ngắn (`0.46s` / `0.62s`) tránh che vòng lâu.
-   - Nút `NHỊP` góc dưới phải thu gọn còn `13,5%` chiều rộng `(0.825..0.960, 0.042..0.128)`, xóa hoàn toàn `_rhythmBtnRing` cyan đồng tâm; thay bằng nút vuông bo góc xanh đậm viền vàng với biểu tượng sóng nhịp (`CreateRhythmPulseIconSprite`), nhãn `NHỊP` (chuyển thành `HỒI 0,Xs` + thanh hồi đỏ trên đầu khi quá nhiệt). Nút Ultimate xếp gọn ngay bên trái `(0.655..0.800)`.
-2. **Ultimate nhiều lớp thật (bỏ cột sáng vàng phẳng):**
-   - Xóa hai dải `_beamSprite` dọc khổng lồ (`width 1.45 / 2.15`) cũ.
-   - Dựng chuỗi 3 pha rõ lớp qua pooling (`MaxParticlePoolSize = 110 ≤ 150`):
-     - **Pha 1 (`0.00s`):** vòng nạp + `fx_muzzle` tại nòng súng Hero → 3 tia năng lượng mảnh hội tụ (`0.16 / 0.24 / 0.16`) về tâm + tia điện mảnh (`0.14`) tới tối đa 6 mục tiêu.
-     - **Pha 2 (`0.07s`):** vết cháy mặt đất + lõi trắng chói + quả cầu lửa `fx_explosion` + lõi sao `fx_ultimate` + **2 vòng sóng xung kích elip phối cảnh 2.5D** (vàng cam `3.85×2.30` & cyan `5.10×3.05`) + 14 tia mảnh tỏa tròn + 8 mảnh vỡ xoay + sét tại mục tiêu.
-     - **Pha 3 (`0.22s`):** vòng gợn vàng thứ ba + 6 cụm khói mềm + 8 tàn lửa bay lên.
-   - Đồng bộ ngôn ngữ nổ nhiều lớp (sóng elip, tia mảnh, mảnh vỡ xoay, khói nhẹ) cho pháo nổ và quái nổ dây chuyền; tia sét dây chuyền thu gọn `0.22 / 0.42`.
-3. **Boss hiện rõ thân, điểm yếu gọn & tách telegraph đập thành:**
-   - Boss luôn dùng `boss_dragon.png` tím-đỏ uy lực thay cho sheet `boss_climb_01..04` nhạt màu; tỉ lệ `1.65x`, nhịp thở cánh nhẹ, bóng tiếp xúc rộng `(2.25, 0.56)` và viền tối mỏng tách nền.
-   - Điểm yếu ngực thu gọn chuẩn hóa (`0.72 / spriteWidth` tại đúng tâm ngôi sao ngực `y = 0.77`), có nhịp phát sáng và nảy nhẹ khi ăn Great; không còn vòng cyan khổng lồ che boss.
-   - Tách riêng **vùng nguy hiểm đập thành** (`BossSlamZoneRoot`: elip đỏ bán trong suốt + vòng xung nhịp + thanh sạc & nhãn `⚠ ĐÒN ĐẬP THÀNH!` gắn trên cổng/mặt thành phía trên đầu boss, không đồng tâm che thân boss).
-   - Trạng thái choáng: giữ màu rồng tím rõ nét (chỉ ám vàng nhẹ), 3 ngôi sao vàng quay quanh vòng nhỏ trên đầu sừng cùng nhãn `⚡ CHOÁNG Xs`.
-4. **Quái đá tách nền & mật độ đàn quái:**
-   - `EnemyKind.Armor` (quái đá xám) thêm 3 lớp tách nền: **viền bóng tối bao quanh** (`OutlineBackdrop` `1.09x`), **bóng tiếp xúc đậm** `(1.52, 0.48, alpha 0.80)`, **lõi năng lượng vàng-cam phát sáng** giữa ngực giáp (`CoreGlow` + `CorePinpoint`) cùng sắc tím xám nhẹ (`0.96, 0.91, 1.0`).
-   - Giữ dấu `!` và viền hổ phách/đỏ cho quái leo mặt thành, gọi phản hồi nổ tia lửa + `-65 THÀNH!` khi chạm thành.
-   - Ảnh gameplay chính và kiểm tra hiệu năng đều chạy ở **25 quái hoạt động** (trong giới hạn 20–30): gồm 4 quái leo mặt thành + 21 quái đa làn trải khắp sân. *(Ghi rõ đây là kịch bản kiểm tra mật độ, không sửa số quái trong `game2_config.json`.)*
-5. **Modal Chiến thắng / Thất bại giàu chi tiết hơn:**
-   - Giữ nguyên khung/tương phản Pause và Cài đặt từ vòng 5.
-   - Nâng cấp khung Chiến thắng / Thất bại: viền vàng kép + khung phụ bên trong, thanh tiêu đề riêng (xanh hoàng gia cho Thắng / đỏ thẫm cho Thua), huy hiệu đỉnh chồng viền (`ui_trophy` cho Thắng / `wall_full` cho Thua), lưới ô thống kê rõ ràng (`Đợt đạt được`, `Chuỗi cao nhất`, `GREAT` / `GOOD` / `MISS` lấy từ `GM.Chain` thật).
-   - Chiến thắng có 3 sao lớn + khung `PHẦN THƯỞNG` chia 2 ô (`Tiền xanh`, `Kim cương` từ `GM.LastEarnedBlue/LastEarnedDiamond` thật). Thất bại thêm banner `THÀNH PHÁO ĐÀI ĐÃ SỤP ĐỔ!` lấp kín khoảng trống cũ + hộp mẹo + nút `Nâng cấp Súng & Tháp`.
-6. **Video chơi thật liên tục 30 FPS (không nhảy cảnh):**
-   - Bỏ cách ghi ảnh PNG rời 12 FPS vòng 5. Pipe trực tiếp buffer RGB24 từ Unity (`Time.captureFramerate = 30`) sang `ffmpeg` (`-vf vflip`, H.264 `yuv420p`, `+faststart`).
-   - Video chính `Game2_Vong6_Gameplay_RealPlay_30fps_9x16.mp4`: **74,07 giây, 720×1280, đúng 30 FPS (2.222 frame, 21,06 MB)**, chơi liên tục không cắt/không nhảy đợt từ sảnh → bấm CHƠI → đợt 1 → nâng cấp 1 → đợt 2 → nâng cấp 2 → đợt 3 → đợt 4 → đợt 5 (dùng thật `gm.OnRhythmTap()`, `gm.TryBuyBetweenWaveOffer()`, `gm.TryCastUltimate()`).
-   - Video bổ sung riêng `Game2_Vong6_Boss_Supplemental_30fps_9x16.mp4`: **19,00 giây, 720×1280, đúng 30 FPS (570 frame, 5,39 MB)** — ghi riêng là video bổ sung để chứng minh chuyển động Boss, telegraph, choáng và hạ Boss.
-7. **Cập nhật báo cáo:** Viết lại `Docs/FINAL_REPORT.md` cho vòng 6 (không còn nội dung vòng 4).
+## 4. Bảng số trước/sau (Vòng 6 → Vòng 7)
 
-## 4. File chính đã thay đổi
-- `Assets/Scripts/Gameplay/Game2Entities.cs` — thêm tham chiếu `OutlineBackdrop`, `CoreGlow`, `CorePinpoint`, `BossSlamZoneRoot/Fill/Ring`, `BossStunStars`.
-- `Assets/Scripts/Gameplay/Game2Battlefield.cs` — thu gọn vòng nhịp trong suốt, tăng pool hạt `64 → 110 (≤150)`, làm lại Ultimate 3 pha & nổ elip 2.5D, giữ `boss_dragon.png`, tách vùng telegraph đập thành + sao choáng, thêm tách nền cho quái đá, reset pose hero khi dọn sân.
-- `Assets/Scripts/Gameplay/Game2GameManager.cs` — thêm `RealShieldBreaks` và `ResetBossTelegraphForCapture()`, gọi `Battlefield.TriggerWeakpointPunch()` khi Great trúng điểm yếu boss.
-- `Assets/Scripts/Gameplay/Game2UIController.cs` — thu gọn nút `NHỊP` (`13,5%` rộng) với icon sóng nhịp riêng (bỏ vòng cyan đồng tâm), dời nút Ultimate gọn bên trái, thiết kế lại modal Chiến thắng / Thất bại giàu chi tiết và hết khoảng trống.
-- `Assets/Scripts/Gameplay/Game2CaptureBootstrap.cs` — benchmark sạch 25 quái, chụp 25 ảnh vòng 6 vào `Docs/Evidence/Vong6/`, quay video chính 74,07s @ 30 FPS + video boss bổ sung 19,00s @ 30 FPS qua `ffmpeg` pipe (`-vf vflip` sau `-i -`).
-- `Assets/Tests/EditMode/Game2CoreTests.cs` — thêm 1 test `Chain_ResultStats_TrackBestChainAndGradeCounts` (`15/15 → 16/16`).
-- `Docs/FINAL_REPORT.md` — cập nhật báo cáo vòng 6.
-- `Docs/test_results_editmode.xml` — kết quả EditMode `16/16`.
-- `Docs/Evidence/Vong6/*` — 25 ảnh PNG + 2 video MP4 vòng 6.
+### Chỉ số quái
+| Loại quái | HP (cũ → mới) | Tốc độ (cũ → mới) | Sát thương thành (cũ → mới) | Vàng rơi (cũ → mới) | Ghi chú |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Quái thường | 220 → **280** | 1,00 → **1,15** | 65 → **75** | 18 → **16** | Đợt 1–3, 5–6 |
+| Quái nhanh | 130 → **180** | 1,70 → **1,95** | 55 → **65** | 20 → **18** | Áp lực leo thành nhanh |
+| Quái giáp | 650 → **820** | 0,65 → **0,78** | 110 → **120** | 35 → **32** | Tháp gây 65% ST |
+| Quái khiên | 380 → **460** | 0,80 → **0,95** | 95 → **105** | 38 → **35** | Chỉ Great phá khiên |
+| Quái nổ | 180 → **240** | 1,10 → **1,25** | 160 → **160** | 28 → **26** | Nổ: 180→**240** ST, bán kính 0,14→**0,18** |
+| Boss Rồng Tối | 4500 → **7500** | 0,45 → **0,52** | 260 → **280** | 250 → **250** | 3 Great điểm yếu → choáng 2,0s |
+
+### Giá tháp & thẻ nâng cấp (Vàng trong trận)
+| Hạng mục | Giá cũ | Giá mới | Ghi chú |
+| --- | ---: | ---: | --- |
+| Xây Tháp Pháo Nổ (Lv.0 → Lv.1) | 300 | **260** | Vàng sau đợt 1: `374` (mua được, còn `114`) |
+| Tháp Súng Máy (xây / Lv.2 / Lv.3) | 200 / 180 / 300 | **200 / 180 / 300** | Không đổi |
+| Tháp Pháo Nổ (Lv.2 / Lv.3) | 260 / 420 | **260 / 420** | Không đổi |
+| Sát thương +20% (Hero) | 300 | **240** | Mua tối đa 2 lần |
+| Tháp +25% | 300 | **280** | Mua tối đa 2 lần |
+| Máu thành +500 | 250 | **220** | Mua tối đa 2 lần |
+| Chuỗi bền | 350 | **300** | Miss −2 chuỗi thay −3 |
+| Tối đa nhanh | 400 | **340** | Ultimate tiêu 40 chuỗi |
+
+### Từng đợt (cấu hình & số liệu trận thật vòng 7)
+| Đợt | Số quái (cũ → mới) | Spawn interval (cũ → mới) | Peak đồng thời | Thời lượng | Quái chết TB (Y) | Lượt đánh thành | HP thành cuối đợt | Vàng trước / sau mua | Nổ dây chuyền |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| 1 | 12 → **14** (14T) | 0,80–1,15 → **0,65–0,95** | 10 | 12,9s | +1,20 | 1 | 4925/5000 | 374 / **114** (mua 1) | 0 |
+| 2 | 18 → **22** (12T, 10N) | 0,75–1,10 → **0,55–0,82** | 7 | 11,3s | −2,35 | 0 | 4925/5000 | 526 / **346** (mua 1) | 0 |
+| 3 | 15 → **21** (10T, 6G, 5K) | 0,80–1,15 → **0,58–0,85** | 15 | 13,6s | +1,37 | 2 | 4700/5000 | — / **613** (mua 1) | 0 |
+| 4 | 19 → **25** (12N, 8No, 5K) | 0,75–1,10 → **0,52–0,80** | 10 | 11,2s | −2,00 | 0 | 4700/5000 | 1252 / **992** (mua 1) | 4 |
+| 5 | 34 → **40** (14T, 10N, 6G, 5K, 5No) | 0,70–0,95 → **0,45–0,70** | 17 | 17,3s | −0,72 | 2 | 4515/5000 | 1933 / **1513** (mua 1) | 4 |
+| 6 | 13 → **23** (1B, 10T, 6N, 3G, 3K) | 0,80–1,20 → **0,60–0,90** | 12 | 18,5s | −2,02 | 0 | 4515/5000 | — / **2272** (thắng) | 0 |
+
+*(Vòng 6 không có bảng số trận thật tương ứng từng đợt; video vòng 6 chỉ ghi nhận `66` vàng sau đợt 1, không mất HP thành trong `74,07s` và dừng ở đợt 5/6.)*
+
+## 5. File chính đã thay đổi
+- `Assets/Scripts/Core/CombatRules.cs` — thêm `IsTargetInEngageZone` và `ComputeSoftSeparationDelta`.
+- `Assets/Scripts/Core/GameConfigData.cs` & `Assets/Resources/Config/game2_config.json` — cân bằng máu/tốc/sát thương/vàng quái, mật độ đợt 1–6, giá thẻ nâng cấp & Pháo.
+- `Assets/Scripts/Gameplay/Game2Battlefield.cs` — thêm `EngageMinY` / `GetEffectiveEngageMinY()`, `EnemyPool`, `_activeEnemiesCache`, `ApplySoftSeparation`, `ClearFloatingFeedback`, thu gọn khiên/`!`, tối ưu bóng bám quái leo, chỉnh elip telegraph Boss sát chân tường, vòng tối tương phản Ultimate, chống chồng số sát thương.
+- `Assets/Scripts/Gameplay/Game2GameManager.cs` — cụm mở đầu mọi đợt, xáo trộn 5 làn, spawn dâng/tràn, tốc độ tiếp cận nhanh vào sân, lọc vùng giao tranh cho toàn bộ kỹ năng, dọn popup khi mở modal, zero-GC frame time scratch, telemetry `WAVE_STAT`.
+- `Assets/Scripts/Gameplay/SafeAreaFitter.cs` — đệm safe area tối thiểu cho 9:19.5/9:20 và override capture độ phân giải.
+- `Assets/Scripts/Gameplay/Game2UIController.cs` — bỏ dấu X thay bằng ổ khóa + xích ngang, đệm safe area sảnh, tăng cỡ/tương phản nút phụ và nút `Cài đặt` Pause, cập nhật thẻ nâng cấp ngay sau khi mua, `HideToast()` khi chuyển màn, dời `_perfMiniText` góc phải, dirty-check UI & cache sprite header kết quả.
+- `Assets/Scripts/Gameplay/Game2CaptureBootstrap.cs` — capture `Docs/Evidence/Vong7/` (`28` ảnh PNG) và quay `1` video liên tục `6` đợt + Boss + Victory.
+- `Assets/Editor/Game2AndroidBuilder.cs` — script mới build APK Android Release (`IL2CPP + ARM64`, `Development = false`).
+- `Assets/Tests/EditMode/Game2CoreTests.cs` — thêm 4 test mới (`16/16 → 20/20`).
+- `Docs/test_results_editmode.xml` — kết quả EditMode `20/20`.
+- `Docs/FINAL_REPORT.md` — báo cáo vòng 7 này.
+- `Docs/Evidence/Vong7/*` — `28` ảnh PNG + `1` video MP4 vòng 7.
 - Asset ngoài: **không thêm asset bên ngoài**.
 
-## 5. Kiểm thử, Console & Hiệu năng
-- **EditMode tests:** **16/16 đạt, 0 fail** (`Docs/test_results_editmode.xml`, log `Logs/tests_v6b.log`, `TESTS_EXIT=0`).
-- **PlayMode test suite:** **Chưa có** test suite PlayMode riêng trong repo (kịch bản tự động chạy qua `Game2CaptureBootstrap`).
-- **Console / log `capture_vong6b.log`:** `CAPTURE_EXIT=0`; **0 lỗi compile, 0 exception, 0 lỗi đỏ Game2**.
+## 6. Kiểm thử, Console, FPS/P95 & APK
+- **EditMode tests:** **20/20 đạt, 0 fail** (`Docs/test_results_editmode.xml`, `Logs/tests_v7.log`, `TESTS_EXIT=0`).
+- **PlayMode test suite:** **Chưa có** test suite PlayMode chính thức trong repo (được kiểm tra qua kịch bản tự động `Game2CaptureBootstrap`).
+- **Console / log `capture_v7b.log`:** `CAPTURE_EXIT=0`; **0 lỗi đỏ Game2, 0 compile error, 0 exception**.
 - **Kịch bản xác định qua `RhythmJudge` thật:**
   - `DET_GOOD`: `accepted=True, grade=Good, deltaMs=140.0, chain=7`
   - `DET_GREAT`: `accepted=True, grade=Great, deltaMs=20.0, chain=26`
   - `DET_MISS`: `accepted=True, grade=Miss, deltaMs=260.0, chain=12, overheat=True`
   - `PAUSE_FREEZE_VERIFIED=TRUE` (`dt=0.0000, dy=0.0000`)
-- **Sự kiện thật ghi nhận trong video chính 74,07s:** `WavesReached=5 | RealGreat=81 | RealGood=3 | RealMiss=2 | BestChain=75 | RealShieldBreaks=10 | RealUpgradesBought=6 | RealUltCasts=2 | FinalState=Battle`.
-- **Hiệu năng Unity Editor (Windows, KHÔNG ghi PNG, KHÔNG `captureFramerate`, KHÔNG `ffmpeg` — phiên `CLEAN_PERF` 5s với 25 quái + 2 tháp Lv.3 + 1 Ultimate):**
-  - **FPS trung bình:** `57,1 FPS` | **P95 frame time:** `16,82 ms` | **Avg:** `17,52 ms` (`247` mẫu).
-  - **Peak thực thể (`CLEAN_PERF`):** `MaxE = 25 | MaxB = 5 | MaxFX = 25 | MaxP = 110`.
-  - **Peak toàn phiên capture:** `MaxE = 25 | MaxB = 8 | MaxFX = 25 | MaxP = 110` (nằm trong giới hạn thiết kế `≤30` quái, `≤120` đạn, `≤25` FX lớn, `≤150` hạt).
-  - **Lưu ý:** Đây là số đo **Unity Editor trên Windows**, KHÔNG phải số đo điện thoại Android yếu. FPS ghi hình video (`30 FPS`) là tốc độ xuất video `Time.captureFramerate`, không phải FPS gameplay.
+  - `UPGRADE_POPUPS_CLEAN=TRUE` (`wave1Gold=374`, sau mua Pháo còn `114`)
+- **Tổng kết trận thật trong video (`103,33s`):** `WavesReached=6 | WallHpFinal=4515/5000 | RealGreat=119 | RealGood=3 | RealMiss=2 | BestChain=51 | RealShieldBreaks=18 | RealUpgradesBought=5 | RealUltCasts=4 | FinalState=Victory`.
+- **Hiệu năng Unity Editor (Windows, cảnh 24 quái + Boss + 2 tháp Lv.3 + 1 Ultimate, KHÔNG ghi PNG, KHÔNG `captureFramerate`, KHÔNG `ffmpeg`):**
+  - `CLEAN_PERF`: **`57,2 FPS` | `P95 = 16,86 ms` | `Avg = 17,48 ms`** (`287` mẫu, `BenchPeakE=25`, `MaxE=25`, `MaxB=4`, `MaxFX=25`, `MaxP=110`).
+  - **Chưa đạt trần `≤16,67 ms` trên Unity Editor** (vượt `0,19 ms`, nghi ngờ do tải editor + vsync/frame pacing Windows ~60Hz khi kết hợp Boss + 24 quái + Ultimate). **Số Android thật (POCO X7): chưa đo** — chờ người dùng chơi thử APK.
+- **APK Android Release (không Development, KHÔNG tự cài lên điện thoại):**
+  - **Đường dẫn:** `D:\Projects\Game2_ThuThanhNhipBan\Builds\Game2_ThuThanhNhipBan_Vong7_Release.apk`
+  - **Dung lượng:** `34.762.887` bytes (`33,15 MB`)
+  - **Package / Version:** `com.game2.thuthanhnhipban` / `0.7.0` (`versionCode 7`)
+  - **Kiến trúc / Backend / Development:** `ARM64` / `IL2CPP` / `false`
+  - **Thời gian build:** `581,2s` (`APK_BUILD_EXIT=0`, log `Logs/build_apk_v7.log`).
+  - *(APK nằm trong `Builds/` bị `.gitignore` bỏ qua, không commit vào Git.)*
 
-## 6. Danh sách bằng chứng (`Docs/Evidence/Vong6/`)
-### 25 ảnh PNG rõ nét
-1. `01_Lobby_9x16.png` (1080×1920)
-2. `02_Lobby_9x19_5.png` (1080×2340)
-3. `03_Lobby_9x20.png` (1080×2400)
-4. `04_Gameplay_Horde_CompactRhythm_9x16.png` (1080×1920 — 25 quái, vòng nhịp gọn)
-5. `05_Gameplay_Horde_BothTowers_9x19_5.png` (1080×2340 — 25 quái, trọn 2 tháp)
-6. `06_Gameplay_Horde_BothTowers_9x20.png` (1080×2400 — 25 quái, trọn 2 tháp)
-7. `07_Good_Plus1Chain_9x16.png` (1080×1920)
-8. `08_Great_Plus2Chain_9x16.png` (1080×1920)
-9. `09_Miss_Minus3Chain_Overheat_9x16.png` (1080×1920)
-10. `10_ShieldBreak_Great_9x16.png` (1080×1920)
-11. `11_Explosive_ChainReaction_9x16.png` (1080×1920)
-12. `12_Ultimate_ExplosionCore_9x16.png` (1080×1920 — lõi nổ + tia + sét)
-13. `13_Ultimate_Shockwave_Aftermath_9x16.png` (1080×1920 — sóng elip kép + khói + tàn lửa)
-14. `14_StoneEnemies_Separation_9x16.png` (1080×1920 — quái đá viền tối + bóng đậm + lõi ngực cam)
-15. `15_Enemies_Climbing_WallHit_9x16.png` (1080×1920 — quái leo + tia lửa + `-65 THÀNH!`)
-16. `16_Wall_LowHP_Warning_9x16.png` (1080×1920 — `1335/5000`, cảnh báo HP thành thấp)
-17. `17_Upgrade_3Cards_9x16.png` (1080×1920 — đủ vàng)
-18. `17b_Upgrade_3Cards_LowGold_9x16.png` (1080×1920 — thiếu vàng)
-19. `18_Boss_Appear_FullBody_9x16.png` (1080×1920 — hiện rõ thân rồng, chưa telegraph)
-20. `19_Boss_Telegraph_Weakpoint_9x16.png` (1080×1920 — vùng đỏ đập thành tách trên cổng + điểm yếu ngực gọn)
-21. `20_Boss_Stunned_3Great_9x16.png` (1080×1920 — rõ thân rồng + 3 sao quay + `CHOÁNG 1,9s`)
-22. `21_Pause_9x19_5.png` (1080×2340)
-23. `22_Settings_9x19_5.png` (1080×2340)
-24. `23_Victory_9x19_5.png` (1080×2340)
-25. `24_Defeat_9x19_5.png` (1080×2340)
+## 7. Danh sách bằng chứng (`Docs/Evidence/Vong7/`)
+### 28 ảnh PNG
+1. `01_Lobby_SafeArea_9x16.png`
+2. `02_Lobby_SafeArea_9x19_5.png`
+3. `03_Lobby_SafeArea_9x20.png`
+4. `04_Lobby_LockedItem_Toast_9x19_5.png`
+5. `05_Character_Gun_9x19_5.png`
+6. `06_Tower_Wall_9x19_5.png`
+7. `07_Chapter_Map_9x19_5.png`
+8. `08_Wave1_MidCourtyard_NoHudOverlap_9x16.png` *(ảnh trận thật)*
+9. `09_Upgrade_AfterWave1_RealGold_CleanBg_9x16.png` *(ảnh trận thật, 374 vàng, nền sạch)*
+10. `09b_Upgrade_AfterBuy_LowGold_9x16.png` *(ảnh trận thật, sau mua Pháo còn 114 vàng)*
+11. `10_Wave2_3_RealDensity_MultiLane_9x16.png` *(ảnh trận thật)*
+12. `10b_Gameplay_BothTowers_9x19_5.png`
+13. `10c_Gameplay_BothTowers_9x20.png`
+14. `11_Wave4_5_WallPressure_Climbing_9x16.png` *(ảnh trận thật đợt 5, 16 quái)*
+15. `12_Good_Plus1Chain_9x16.png`
+16. `13_Great_Plus2Chain_9x16.png`
+17. `14_Miss_Minus3Chain_Overheat_9x16.png`
+18. `15_ShieldBreak_Great_9x16.png`
+19. `16_Explosive_ChainReaction_9x16.png`
+20. `17_Ultimate_RealMatch_9x16.png` *(ảnh trận thật)*
+21. `18_Wall_LowHP_Warning_9x16.png`
+22. `19_Boss_Appear_FullBody_9x16.png`
+23. `20_Boss_Telegraph_Weakpoint_9x16.png`
+24. `21_Boss_Stunned_3Great_9x16.png`
+25. `22_Pause_9x19_5.png`
+26. `23_Settings_9x19_5.png`
+27. `24_Victory_9x19_5.png`
+28. `25_Defeat_9x19_5.png`
 
-### 2 video MP4 (kiểm chứng bằng `ffprobe`, đúng chiều, 30 FPS)
-- **Video chính liên tục không cắt:** `Game2_Vong6_Gameplay_RealPlay_30fps_9x16.mp4` — `74,07s` (`2.222` frame), `720×1280`, `30 FPS`, `21,06 MB` (Sảnh → CHƠI → Đợt 1 → Nâng cấp 1 → Đợt 2 → Nâng cấp 2 → Đợt 3 → Đợt 4 → Đợt 5).
-- **Video Boss bổ sung riêng:** `Game2_Vong6_Boss_Supplemental_30fps_9x16.mp4` — `19,00s` (`570` frame), `720×1280`, `30 FPS`, `5,39 MB` (Boss Đợt 6 → telegraph → 3 Great choáng → hạ Boss Victory).
+### Video trận thật liên tục đủ 6 đợt + Boss + Victory
+- **File:** `Docs/Evidence/Vong7/Game2_Vong7_RealMatch_6Waves_Boss_30fps_9x16.mp4`
+- **Kiểm chứng `ffprobe`:** `720×1280`, `30/1 FPS` (FPS ghi hình, không phải FPS gameplay), `3.100` frame, `103,33s`, `40.563.876` bytes.
+- Đã trích xuất contact sheet 16 khung hình và kiểm tra trực tiếp bằng mắt: đủ đợt 1–6, không trống sân, nâng cấp thật sau mỗi đợt, Boss xuất hiện/điểm yếu/choáng và Ultimate thật.
 
-## 7. Rủi ro còn lại & điểm cần người dùng quyết định
-- Chưa đo FPS/P95 trên thiết bị Android yếu thật (đúng phạm vi vòng 6 không build APK/AAB).
-- Chưa có PlayMode test suite chính thức trong Unity Test Runner.
-- Sprite `wall_damaged` vẫn nằm trong repo chưa dùng (do thiếu phần chân tường dưới); người dùng quyết định có vẽ lại hay giữ cách đổi sắc trên `bg_wall_front`.
-- Trong ảnh tĩnh `20_Boss_Stunned_3Great_9x16.png`, số sát thương `900` và tia nổ chạm nhẹ vào vòng nhịp trên ngực Boss ngay frame đòn thứ 3 (chỉ thoáng qua trong gameplay thật).
-- Video chính kết thúc ở Đợt 5 (`74,07s`) nên Boss được tách thành video bổ sung riêng `19,00s` thay vì kéo video chính lên ~2,5 phút.
+## 8. Rủi ro còn lại và điểm cần người dùng quyết định / chơi thử
+- **Hiệu năng Android thật:** Chưa đo trên POCO X7 (người dùng tự cài APK và đánh giá FPS/cảm giác tay/độ trễ nhịp).
+- **Kinh tế giữa-cuối trận:** Ở kịch bản bot chơi gần hoàn hảo (`119 Great / 3 Good / 2 Miss`), cuối đợt 5 người chơi dư nhiều vàng (`1.933` vàng trước mua) và thành còn `4.515/5.000` HP (chỉ mất ~10% HP dù đã chịu áp lực ở đợt 1, 3, 5). Nếu người dùng chơi thử thấy hơi dễ hoặc dư vàng cuối trận, cần chỉnh thêm tốc độ/máu quái hoặc vàng rơi đợt 3–5.
+- **Độ dài trận:** Tổng thời gian trận bot chơi chuẩn là ~`103s` (thấp hơn mục tiêu ~2,5–3 phút vì bot đánh gần như toàn Great + 4 lần Ultimate). Người chơi thật có thể dài hơn, cần kiểm tra thực tế trên điện thoại.
+- **PlayMode test:** Chưa có test suite PlayMode chính thức trong Unity Test Runner.
+- **Asset cũ chưa dùng:** `wall_damaged` vẫn giữ trong repo (không xóa) vì gameplay khóa mặt thành kín bằng `bg_wall_front`.
 
-Chờ người dùng duyệt; chưa merge main; chưa build APK.
+## 9. Trạng thái
+Chờ người dùng duyệt và chơi thử APK; chưa merge main.
