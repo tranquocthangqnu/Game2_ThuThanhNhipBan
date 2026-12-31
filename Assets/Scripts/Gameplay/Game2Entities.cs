@@ -1,0 +1,90 @@
+using System.Collections.Generic;
+using UnityEngine;
+using Game2.Core;
+
+namespace Game2.Gameplay
+{
+    public class EnemyUnit
+    {
+        public GameObject Go;
+        public SpriteRenderer Body;
+        public SpriteRenderer Shadow;
+        public SpriteRenderer ShieldOverlay;
+        public SpriteRenderer WeakpointOverlay;
+        public Transform HpBarRoot;
+        public SpriteRenderer HpBarFill;
+
+        public EnemyStatDef Def;
+        public bool Active;
+        public float Hp;
+        public float MaxHp;
+        public bool HasShield;
+        public bool Climbing;
+        public float AttackTimer;
+        public float StunTimer;
+        public float HitFlashTimer;
+        public float AnimTimer;
+        public int WeakpointGreatHits;
+        public float X;
+        public float Y;
+        public float BaseScale;
+        public Sprite[] ClimbFrames;
+    }
+
+    public class ProjectileUnit
+    {
+        public GameObject Go;
+        public SpriteRenderer Sr;
+        public bool Active;
+        public bool FromHero;
+        public bool IsCannon;
+        public bool Pierce;
+        public int PierceLeft;
+        public float Speed;
+        public float Damage;
+        public float BlastRadius;
+        public float Knockback;
+        public RhythmGrade Grade;
+        public Vector3 TargetPos;
+        public EnemyUnit Target;
+        public float Life;
+        public readonly HashSet<EnemyUnit> HitSet = new HashSet<EnemyUnit>();
+    }
+
+    public class FxUnit
+    {
+        public GameObject Go;
+        public SpriteRenderer Sr;
+        public bool Active;
+        public float Age;
+        public float Duration;
+        public Vector3 StartScale;
+        public Vector3 EndScale;
+        public Color StartColor;
+        public bool DriftUp;
+    }
+
+    public class TowerSlotView
+    {
+        public int SlotIndex;
+        public TowerKind Kind = TowerKind.None;
+        public int Level; // 0 = empty, 1..3
+        public float FireTimer;
+        public float Recoil;
+        public Vector3 BasePos;
+        public GameObject Go;
+        public SpriteRenderer Sr;
+        public SpriteRenderer Muzzle;
+    }
+
+    public class DamagePopup
+    {
+        public GameObject Go;
+        public TMPro.TextMeshPro Tmp;
+        public bool Active;
+        public float Age;
+        public float Duration;
+        public int AccumulatedDamage;
+        public EnemyUnit Anchor;
+    }
+}

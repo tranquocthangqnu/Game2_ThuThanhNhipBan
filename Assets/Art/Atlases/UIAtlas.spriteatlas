@@ -1,0 +1,74 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!687078895 &4343727234628468602
+SpriteAtlas:
+  serializedVersion: 3
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: UIAtlas
+  m_EditorData:
+    serializedVersion: 2
+    textureSettings:
+      serializedVersion: 2
+      anisoLevel: 1
+      compressionQuality: 50
+      maxTextureSize: 2048
+      textureCompression: 0
+      filterMode: 1
+      generateMipMaps: 0
+      readable: 0
+      crunchedCompression: 0
+      sRGB: 1
+    platformSettings: []
+    packingSettings:
+      serializedVersion: 2
+      padding: 4
+      blockOffset: 1
+      allowAlphaSplitting: 0
+      enableRotation: 0
+      enableTightPacking: 0
+      enableAlphaDilation: 0
+    secondaryTextureSettings: {}
+    variantMultiplier: 1
+    packables:
+    - {fileID: 102900000, guid: 1e58d8a6b4a60104284cf7987df5e6ab, type: 3}
+    bindAsDefault: 1
+    isAtlasV2: 0
+    cachedData: {fileID: 0}
+    packedSpriteRenderDataKeys:
+    - e1a1200046872b44c9e6c6e36d26bffe: 21300000
+    - 6ced1480130b9d34c912b6e943a212c9: 21300000
+    - e37d30d07e3bd044db5e84aa9dec3a8e: 21300000
+    - bc7e8a2129e15974bbfb84367b33e2ae: 21300000
+    - db2fef817d065984c8ef5c496ea358f6: 21300000
+    - cd6df192b3d6dd2429437f167add6037: 21300000
+    - 23e2a503cfa16a44ea9e57be19e3fd48: 21300000
+    - a09401232dc2af64190ef31fe907e68e: 21300000
+    - 44324b73c4219d54b9619819fe68aded: 21300000
+    - 86870364039c92447b9b597d4ffdce2f: 21300000
+    - 87f7af05c20579e498ee39232f3697b3: 21300000
+    - cb4d23959c8f0784f9c8edc878bafa2a: 21300000
+    - f961cc46a32800d428f9862cb43c0a27: 21300000
+    - 537e1c18d14eb57489e01d729a4f32b9: 21300000
+    - 1e52b29829da6e34db9c37199193343d: 21300000
+    - e3f38da8b7d7e814e97a2b5f7ad57fdf: 21300000
+    - 144b11dacc570b949b346e739add8342: 21300000
+    - b690215bac0f94a479f9eb2529478b4e: 21300000
+    - a66e040c309689f41a7b874f08e8149a: 21300000
+    - f8ae6d6ca475ddf45beaf126d48ffdc9: 21300000
+    - e82d08cc3a802aa4da2b00f78e55659e: 21300000
+    - 07a4b96dedb59c64ab086a4db527ddc4: 21300000
+    - 880be42e75946bd4fb969070508752f3: 21300000
+    - 87d4525eb7c163c4fa87eae9928334e3: 21300000
+    - 1bd2f27e688126c429cacf74b71acf6d: 21300000
+    - c9d62b8ead6ced84f9e910c1915036a0: 21300000
+    - 9364799e371f58e4db0175d3645b93ea: 21300000
+    - d411a46fb2514ac4a8e110a8146ce4f3: 21300000
+    - 9f9379cfdde4a2d43ac41c5162348ae6: 21300000
+  m_MasterAtlas: {fileID: 0}
+  m_RenderDataMap: {}
+  m_Tag: UIAtlas
+  m_IsVariant: 0
+  m_Guid: ad325f31ee39b1741b45cbef4d181592

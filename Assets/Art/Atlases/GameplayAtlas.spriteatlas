@@ -1,0 +1,98 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!687078895 &4343727234628468602
+SpriteAtlas:
+  serializedVersion: 3
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: GameplayAtlas
+  m_EditorData:
+    serializedVersion: 2
+    textureSettings:
+      serializedVersion: 2
+      anisoLevel: 1
+      compressionQuality: 50
+      maxTextureSize: 2048
+      textureCompression: 0
+      filterMode: 1
+      generateMipMaps: 0
+      readable: 0
+      crunchedCompression: 0
+      sRGB: 1
+    platformSettings: []
+    packingSettings:
+      serializedVersion: 2
+      padding: 4
+      blockOffset: 1
+      allowAlphaSplitting: 0
+      enableRotation: 0
+      enableTightPacking: 0
+      enableAlphaDilation: 0
+    secondaryTextureSettings: {}
+    variantMultiplier: 1
+    packables:
+    - {fileID: 102900000, guid: 33ee32073711d0546af88e1233b0db12, type: 3}
+    - {fileID: 102900000, guid: af3e962553fa5064dbfe8d44d1b4164c, type: 3}
+    - {fileID: 102900000, guid: db773211049ecb64b81cfddd52eb5cae, type: 3}
+    - {fileID: 102900000, guid: b1121fe03f1425344a3f3318615626e9, type: 3}
+    bindAsDefault: 1
+    isAtlasV2: 0
+    cachedData: {fileID: 0}
+    packedSpriteRenderDataKeys:
+    - 7d561b10407c62d409f7285171a07d85: 21300000
+    - 29b539e025f5c3c40b16a2ab8941406f: 21300000
+    - 720b36118e4ca764e9da1add326f8f1a: 21300000
+    - ad7a591191407a140b802cf00f40a39e: 21300000
+    - 77f305425914d5b47820795035999f11: 21300000
+    - 1088d962a680cc54481a044f3240565a: 21300000
+    - 1be01792ab9af9c42a01c2affca8541b: 21300000
+    - 4fc15ce2aea91cf4286d0d8f6ff7939d: 21300000
+    - 929eb723db1a65349ab1ead38586b558: 21300000
+    - b0cf58c388f22de4599aff062ccf0c75: 21300000
+    - bfb822f3b5d576446be12b358958a18c: 21300000
+    - 5de8cd048b0986b44a16f7f3911f3e60: 21300000
+    - 0ae10f14e69511c43970877a730697bc: 21300000
+    - d3e29134f48bb2e4ea4a1c4b88b97b07: 21300000
+    - 829cd254a3c073c45b1f61e09021f0b2: 21300000
+    - 7803a364810c96342af44c77ef00f43d: 21300000
+    - 65353474baebf314989cf4d7e3603ce7: 21300000
+    - 76d12ac5c9e50b244bc08636575ca916: 21300000
+    - 8e1a0ae58717cf54292657ce783e2752: 21300000
+    - 766e4d068a8fc834688ea7bbb74ac01e: 21300000
+    - dbec1ca6e87d4194b83143a70f426eb4: 21300000
+    - 35c51fd6a9f16634189197e1cf9db79e: 21300000
+    - 0559f25700a2c46489c3e27dd9df3a59: 21300000
+    - 34dd7e08ff3be3649ada0b4e9cd1ba7b: 21300000
+    - 3ebc03587d1083142af26587d97d9fb6: 21300000
+    - be106678b654f444c9cc32ff35072b48: 21300000
+    - 86b31c98de903be4eb27d42d22e9bbe4: 21300000
+    - 39adafa8751748d4091140a8f6ef9286: 21300000
+    - 888206299e5cd944db001497ec507cf9: 21300000
+    - 1d781f5aba2f2bc46a670e92174f76dd: 21300000
+    - 9234328a7da5c6c4c9a95479223da644: 21300000
+    - 903d828a894967c41b0202f168450814: 21300000
+    - 1d17552bc567b7c45881e7ee4fbe25cf: 21300000
+    - 5aa3fefb0197a1748b761a21f53937e4: 21300000
+    - 7bd52c1cdfef7bf4dad7a1db7dfc693b: 21300000
+    - 332c4f5cd5abd9c4681725b8d7fbd10a: 21300000
+    - 9ee10a8c821334f49b68767294f3a19d: 21300000
+    - 1970babc35f7ea84f9aef2599b1a2ab7: 21300000
+    - b7f29ddcb7b32cf47a7ce35ff7c0ce4c: 21300000
+    - 465435fc668caec479f22510a8e2a7a7: 21300000
+    - 2e0bebfcfe565284487df179f9901f6c: 21300000
+    - d905205d6b3655a46bf61244636ad1f5: 21300000
+    - 5312185df40613f44b5045886053cd0e: 21300000
+    - aab3340ec62ef7b48a28d5f318b20979: 21300000
+    - a48a366efb4163942be2800e0aa01726: 21300000
+    - 59a9d47ed33e48a4d95b645400a65756: 21300000
+    - 08c8cbae0695477489ab414e7272434f: 21300000
+    - b728510ff45044d43bad4eb287e4dab4: 21300000
+    - 4555b15f181db7240ba6b386d5820f37: 21300000
+    - 9101ebef1d087e54aa2bbea38a5bc696: 21300000
+  m_MasterAtlas: {fileID: 0}
+  m_RenderDataMap: {}
+  m_Tag: GameplayAtlas
+  m_IsVariant: 0
+  m_Guid: d4b7cb82880377d48903b56d33892946

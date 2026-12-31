@@ -1,0 +1,321 @@
+{
+    "heroBaseDamage": 100.0,
+    "greatDamageMult": 1.5,
+    "goodDamageMult": 1.0,
+    "missDamageMult": 0.5,
+    "rhythmCycleSeconds": 0.6499999761581421,
+    "greatWindowMs": 90.0,
+    "goodWindowMs": 210.0,
+    "inputBufferMs": 45.0,
+    "missOverheatSeconds": 0.4000000059604645,
+    "baseWallMaxHp": 5000.0,
+    "startBattleGold": 150,
+    "earlyStartBonusGold": 40,
+    "repairCost": 200,
+    "repairAmount": 800.0,
+    "maxRepairsPerWave": 2,
+    "betweenWaveSeconds": 8.0,
+    "maxAliveEnemies": 30,
+    "maxBullets": 120,
+    "maxFx": 25,
+    "maxParticles": 150,
+    "ultimateBaseCost": 50,
+    "ultimateDiscountedCost": 40,
+    "ultimateDamage": 420.0,
+    "enemies": [
+        {
+            "kind": 0,
+            "displayName": "Quái thường",
+            "maxHp": 220.0,
+            "moveSpeed": 1.0,
+            "wallDamage": 65.0,
+            "attackInterval": 1.100000023841858,
+            "goldReward": 18,
+            "towerDamageMultiplier": 1.0,
+            "requiresGreatForShield": false,
+            "explodesOnGreatKill": false,
+            "explosionDamage": 0.0,
+            "explosionRadiusNorm": 0.0,
+            "weakpointGreatMultiplier": 1.0,
+            "weakpointHitsToStun": 0,
+            "stunDuration": 0.0
+        },
+        {
+            "kind": 1,
+            "displayName": "Quái nhanh",
+            "maxHp": 130.0,
+            "moveSpeed": 1.7000000476837158,
+            "wallDamage": 55.0,
+            "attackInterval": 0.8500000238418579,
+            "goldReward": 20,
+            "towerDamageMultiplier": 1.0,
+            "requiresGreatForShield": false,
+            "explodesOnGreatKill": false,
+            "explosionDamage": 0.0,
+            "explosionRadiusNorm": 0.0,
+            "weakpointGreatMultiplier": 1.0,
+            "weakpointHitsToStun": 0,
+            "stunDuration": 0.0
+        },
+        {
+            "kind": 2,
+            "displayName": "Quái giáp",
+            "maxHp": 650.0,
+            "moveSpeed": 0.6499999761581421,
+            "wallDamage": 110.0,
+            "attackInterval": 1.350000023841858,
+            "goldReward": 35,
+            "towerDamageMultiplier": 0.6499999761581421,
+            "requiresGreatForShield": false,
+            "explodesOnGreatKill": false,
+            "explosionDamage": 0.0,
+            "explosionRadiusNorm": 0.0,
+            "weakpointGreatMultiplier": 1.0,
+            "weakpointHitsToStun": 0,
+            "stunDuration": 0.0
+        },
+        {
+            "kind": 3,
+            "displayName": "Quái khiên",
+            "maxHp": 380.0,
+            "moveSpeed": 0.800000011920929,
+            "wallDamage": 95.0,
+            "attackInterval": 1.2000000476837158,
+            "goldReward": 38,
+            "towerDamageMultiplier": 1.0,
+            "requiresGreatForShield": true,
+            "explodesOnGreatKill": false,
+            "explosionDamage": 0.0,
+            "explosionRadiusNorm": 0.0,
+            "weakpointGreatMultiplier": 1.0,
+            "weakpointHitsToStun": 0,
+            "stunDuration": 0.0
+        },
+        {
+            "kind": 4,
+            "displayName": "Quái nổ",
+            "maxHp": 180.0,
+            "moveSpeed": 1.100000023841858,
+            "wallDamage": 160.0,
+            "attackInterval": 1.0,
+            "goldReward": 28,
+            "towerDamageMultiplier": 1.0,
+            "requiresGreatForShield": false,
+            "explodesOnGreatKill": true,
+            "explosionDamage": 180.0,
+            "explosionRadiusNorm": 0.14000000059604645,
+            "weakpointGreatMultiplier": 1.0,
+            "weakpointHitsToStun": 0,
+            "stunDuration": 0.0
+        },
+        {
+            "kind": 5,
+            "displayName": "Boss Rồng Tối",
+            "maxHp": 4500.0,
+            "moveSpeed": 0.44999998807907104,
+            "wallDamage": 260.0,
+            "attackInterval": 1.5,
+            "goldReward": 250,
+            "towerDamageMultiplier": 1.0,
+            "requiresGreatForShield": false,
+            "explodesOnGreatKill": false,
+            "explosionDamage": 0.0,
+            "explosionRadiusNorm": 0.0,
+            "weakpointGreatMultiplier": 2.0,
+            "weakpointHitsToStun": 3,
+            "stunDuration": 2.0
+        }
+    ],
+    "towers": [
+        {
+            "kind": 1,
+            "displayName": "Tháp Súng Máy",
+            "buildCost": 200,
+            "baseDamage": 18.0,
+            "fireRate": 5.0,
+            "rangeNorm": 0.550000011920929,
+            "blastRadiusNorm": 0.0,
+            "level2Cost": 180,
+            "level2DamageMult": 1.350000023841858,
+            "level3Cost": 300,
+            "level3BlastMult": 0.0,
+            "level3Knockback": 0.0,
+            "level3Pierce": true
+        },
+        {
+            "kind": 2,
+            "displayName": "Tháp Pháo Nổ",
+            "buildCost": 300,
+            "baseDamage": 90.0,
+            "fireRate": 0.800000011920929,
+            "rangeNorm": 0.6499999761581421,
+            "blastRadiusNorm": 0.11999999731779099,
+            "level2Cost": 260,
+            "level2DamageMult": 1.350000023841858,
+            "level3Cost": 420,
+            "level3BlastMult": 1.2999999523162842,
+            "level3Knockback": 0.07999999821186066,
+            "level3Pierce": false
+        }
+    ],
+    "waves": [
+        {
+            "waveNumber": 1,
+            "label": "Đợt 1 - Làm quen nhịp",
+            "spawnIntervalMin": 0.800000011920929,
+            "spawnIntervalMax": 1.149999976158142,
+            "entries": [
+                {
+                    "kind": 0,
+                    "count": 12
+                }
+            ]
+        },
+        {
+            "waveNumber": 2,
+            "label": "Đợt 2 - Quái nhanh tràn lên",
+            "spawnIntervalMin": 0.75,
+            "spawnIntervalMax": 1.100000023841858,
+            "entries": [
+                {
+                    "kind": 0,
+                    "count": 10
+                },
+                {
+                    "kind": 1,
+                    "count": 8
+                }
+            ]
+        },
+        {
+            "waveNumber": 3,
+            "label": "Đợt 3 - Giáp & Khiên",
+            "spawnIntervalMin": 0.800000011920929,
+            "spawnIntervalMax": 1.149999976158142,
+            "entries": [
+                {
+                    "kind": 0,
+                    "count": 8
+                },
+                {
+                    "kind": 2,
+                    "count": 4
+                },
+                {
+                    "kind": 3,
+                    "count": 3
+                }
+            ]
+        },
+        {
+            "waveNumber": 4,
+            "label": "Đợt 4 - Nổ dây chuyền",
+            "spawnIntervalMin": 0.75,
+            "spawnIntervalMax": 1.100000023841858,
+            "entries": [
+                {
+                    "kind": 1,
+                    "count": 10
+                },
+                {
+                    "kind": 4,
+                    "count": 6
+                },
+                {
+                    "kind": 3,
+                    "count": 3
+                }
+            ]
+        },
+        {
+            "waveNumber": 5,
+            "label": "Đợt 5 - Hỗn hợp đông",
+            "spawnIntervalMin": 0.699999988079071,
+            "spawnIntervalMax": 0.949999988079071,
+            "entries": [
+                {
+                    "kind": 0,
+                    "count": 14
+                },
+                {
+                    "kind": 1,
+                    "count": 8
+                },
+                {
+                    "kind": 2,
+                    "count": 4
+                },
+                {
+                    "kind": 3,
+                    "count": 4
+                },
+                {
+                    "kind": 4,
+                    "count": 4
+                }
+            ]
+        },
+        {
+            "waveNumber": 6,
+            "label": "Đợt 6 - Boss Rồng Tối",
+            "spawnIntervalMin": 0.800000011920929,
+            "spawnIntervalMax": 1.2000000476837158,
+            "entries": [
+                {
+                    "kind": 5,
+                    "count": 1
+                },
+                {
+                    "kind": 0,
+                    "count": 8
+                },
+                {
+                    "kind": 1,
+                    "count": 4
+                }
+            ]
+        }
+    ],
+    "upgradeCards": [
+        {
+            "id": 0,
+            "title": "Sát thương +20%",
+            "description": "Tăng sát thương bắn nhịp Hero +20%",
+            "cost": 300,
+            "maxPurchasesPerMatch": 2,
+            "value": 0.20000000298023224
+        },
+        {
+            "id": 1,
+            "title": "Tháp +25%",
+            "description": "Tăng sát thương cả 2 tháp +25%",
+            "cost": 300,
+            "maxPurchasesPerMatch": 2,
+            "value": 0.25
+        },
+        {
+            "id": 2,
+            "title": "Máu thành +500",
+            "description": "Tăng máu tối đa và hồi ngay 500",
+            "cost": 250,
+            "maxPurchasesPerMatch": 2,
+            "value": 500.0
+        },
+        {
+            "id": 3,
+            "title": "Chuỗi bền",
+            "description": "Miss chỉ trừ 2 chuỗi thay vì 3",
+            "cost": 350,
+            "maxPurchasesPerMatch": 2,
+            "value": 2.0
+        },
+        {
+            "id": 4,
+            "title": "Tối đa nhanh",
+            "description": "Kỹ năng tối đa tiêu 40 chuỗi thay 50",
+            "cost": 400,
+            "maxPurchasesPerMatch": 2,
+            "value": 40.0
+        }
+    ]
+}

@@ -1,0 +1,61 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!687078895 &4343727234628468602
+SpriteAtlas:
+  serializedVersion: 3
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: FXAtlas
+  m_EditorData:
+    serializedVersion: 2
+    textureSettings:
+      serializedVersion: 2
+      anisoLevel: 1
+      compressionQuality: 50
+      maxTextureSize: 2048
+      textureCompression: 0
+      filterMode: 1
+      generateMipMaps: 0
+      readable: 0
+      crunchedCompression: 0
+      sRGB: 1
+    platformSettings: []
+    packingSettings:
+      serializedVersion: 2
+      padding: 4
+      blockOffset: 1
+      allowAlphaSplitting: 0
+      enableRotation: 0
+      enableTightPacking: 0
+      enableAlphaDilation: 0
+    secondaryTextureSettings: {}
+    variantMultiplier: 1
+    packables:
+    - {fileID: 102900000, guid: 0b00aec5952eaee42a7a38855c20a4c2, type: 3}
+    bindAsDefault: 1
+    isAtlasV2: 0
+    cachedData: {fileID: 0}
+    packedSpriteRenderDataKeys:
+    - 805cdc2015765b64aa8d0992c142676c: 21300000
+    - 73f7a2804808a8d459d1c12513947aea: 21300000
+    - fb679e0199d8bed488cb2c33b78f98ea: 21300000
+    - a1304522c3a8cbb40afa473333d7f434: 21300000
+    - 7decbc53f25b74e4595b14b8f2cf9e7a: 21300000
+    - 6c715b84c4c81d841b68ee3f62f89653: 21300000
+    - bf84212502ebf98429e29b445b02b32f: 21300000
+    - b1106e8662a8aa64c9b9fe263add4b7b: 21300000
+    - 70794696f2595574391fbbd447b7e26d: 21300000
+    - 52ee30185a4a6f541b463901034ba89f: 21300000
+    - d7963899122e34146a7d94835eb18544: 21300000
+    - a98b4dd9a69f44a47b92df44eff28e59: 21300000
+    - b6f7eeeaeed2e824891c4f1c1965f7c9: 21300000
+    - 4098318ce8fbf4148942d54258d551d7: 21300000
+    - 75023a1d3d8b8d04c8bfc5ef1e34739c: 21300000
+    - 43fec35d76bb1464caf6be63b8940757: 21300000
+  m_MasterAtlas: {fileID: 0}
+  m_RenderDataMap: {}
+  m_Tag: FXAtlas
+  m_IsVariant: 0
+  m_Guid: dc16caba7e8e79245aa9d2e1815fd483

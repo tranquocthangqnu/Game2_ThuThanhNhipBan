@@ -1,0 +1,205 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 68fa8bc45c22a8c45bf322f415eb903d, type: 3}
+  m_Name: Game2SpriteCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::Game2.Gameplay.Game2SpriteCatalog
+  sprites:
+  - key: boss_climb_01
+    sprite: {fileID: 21300000, guid: 1088d962a680cc54481a044f3240565a, type: 3}
+  - key: boss_climb_02
+    sprite: {fileID: 21300000, guid: 3ebc03587d1083142af26587d97d9fb6, type: 3}
+  - key: boss_climb_03
+    sprite: {fileID: 21300000, guid: 35c51fd6a9f16634189197e1cf9db79e, type: 3}
+  - key: boss_climb_04
+    sprite: {fileID: 21300000, guid: 7bd52c1cdfef7bf4dad7a1db7dfc693b, type: 3}
+  - key: enemy_fast_climb_01
+    sprite: {fileID: 21300000, guid: 4fc15ce2aea91cf4286d0d8f6ff7939d, type: 3}
+  - key: enemy_fast_climb_02
+    sprite: {fileID: 21300000, guid: dbec1ca6e87d4194b83143a70f426eb4, type: 3}
+  - key: enemy_fast_climb_03
+    sprite: {fileID: 21300000, guid: 903d828a894967c41b0202f168450814, type: 3}
+  - key: enemy_fast_climb_04
+    sprite: {fileID: 21300000, guid: 9ee10a8c821334f49b68767294f3a19d, type: 3}
+  - key: enemy_normal_climb_01
+    sprite: {fileID: 21300000, guid: 929eb723db1a65349ab1ead38586b558, type: 3}
+  - key: enemy_normal_climb_02
+    sprite: {fileID: 21300000, guid: 5aa3fefb0197a1748b761a21f53937e4, type: 3}
+  - key: enemy_normal_climb_03
+    sprite: {fileID: 21300000, guid: 29b539e025f5c3c40b16a2ab8941406f, type: 3}
+  - key: enemy_normal_climb_04
+    sprite: {fileID: 21300000, guid: 720b36118e4ca764e9da1add326f8f1a, type: 3}
+  - key: enemy_shield_climb_01
+    sprite: {fileID: 21300000, guid: be106678b654f444c9cc32ff35072b48, type: 3}
+  - key: enemy_shield_climb_02
+    sprite: {fileID: 21300000, guid: 4555b15f181db7240ba6b386d5820f37, type: 3}
+  - key: enemy_shield_climb_03
+    sprite: {fileID: 21300000, guid: 9234328a7da5c6c4c9a95479223da644, type: 3}
+  - key: enemy_shield_climb_04
+    sprite: {fileID: 21300000, guid: 465435fc668caec479f22510a8e2a7a7, type: 3}
+  - key: hero_idle_01
+    sprite: {fileID: 21300000, guid: 59a9d47ed33e48a4d95b645400a65756, type: 3}
+  - key: hero_idle_02
+    sprite: {fileID: 21300000, guid: 7803a364810c96342af44c77ef00f43d, type: 3}
+  - key: hero_idle_03
+    sprite: {fileID: 21300000, guid: 9101ebef1d087e54aa2bbea38a5bc696, type: 3}
+  - key: hero_idle_04
+    sprite: {fileID: 21300000, guid: 0559f25700a2c46489c3e27dd9df3a59, type: 3}
+  - key: hero_shoot_01
+    sprite: {fileID: 21300000, guid: 77f305425914d5b47820795035999f11, type: 3}
+  - key: hero_shoot_02
+    sprite: {fileID: 21300000, guid: a48a366efb4163942be2800e0aa01726, type: 3}
+  - key: hero_shoot_03
+    sprite: {fileID: 21300000, guid: 766e4d068a8fc834688ea7bbb74ac01e, type: 3}
+  - key: hero_shoot_04
+    sprite: {fileID: 21300000, guid: 39adafa8751748d4091140a8f6ef9286, type: 3}
+  - key: bg_mountains_waterfalls
+    sprite: {fileID: 21300000, guid: 65353474baebf314989cf4d7e3603ce7, type: 3}
+  - key: bg_sky_islands
+    sprite: {fileID: 21300000, guid: 1be01792ab9af9c42a01c2affca8541b, type: 3}
+  - key: bg_stone_courtyard
+    sprite: {fileID: 21300000, guid: 7d561b10407c62d409f7285171a07d85, type: 3}
+  - key: bg_wall_front
+    sprite: {fileID: 21300000, guid: 86b31c98de903be4eb27d42d22e9bbe4, type: 3}
+  - key: deco_crystal
+    sprite: {fileID: 21300000, guid: 1d17552bc567b7c45881e7ee4fbe25cf, type: 3}
+  - key: ground_tile
+    sprite: {fileID: 21300000, guid: aab3340ec62ef7b48a28d5f318b20979, type: 3}
+  - key: gun_main
+    sprite: {fileID: 21300000, guid: b0cf58c388f22de4599aff062ccf0c75, type: 3}
+  - key: hero_idle
+    sprite: {fileID: 21300000, guid: 829cd254a3c073c45b1f61e09021f0b2, type: 3}
+  - key: hero_shoot
+    sprite: {fileID: 21300000, guid: 8e1a0ae58717cf54292657ce783e2752, type: 3}
+  - key: hero_ultimate
+    sprite: {fileID: 21300000, guid: 888206299e5cd944db001497ec507cf9, type: 3}
+  - key: tower_cannon
+    sprite: {fileID: 21300000, guid: 0ae10f14e69511c43970877a730697bc, type: 3}
+  - key: tower_ice_locked
+    sprite: {fileID: 21300000, guid: 1d781f5aba2f2bc46a670e92174f76dd, type: 3}
+  - key: tower_lightning_locked
+    sprite: {fileID: 21300000, guid: bfb822f3b5d576446be12b358958a18c, type: 3}
+  - key: tower_machine
+    sprite: {fileID: 21300000, guid: 332c4f5cd5abd9c4681725b8d7fbd10a, type: 3}
+  - key: wall_damaged
+    sprite: {fileID: 21300000, guid: d905205d6b3655a46bf61244636ad1f5, type: 3}
+  - key: wall_full
+    sprite: {fileID: 21300000, guid: b728510ff45044d43bad4eb287e4dab4, type: 3}
+  - key: boss_dragon
+    sprite: {fileID: 21300000, guid: 5312185df40613f44b5045886053cd0e, type: 3}
+  - key: enemy_armor
+    sprite: {fileID: 21300000, guid: b7f29ddcb7b32cf47a7ce35ff7c0ce4c, type: 3}
+  - key: enemy_breaker
+    sprite: {fileID: 21300000, guid: 76d12ac5c9e50b244bc08636575ca916, type: 3}
+  - key: enemy_elite
+    sprite: {fileID: 21300000, guid: 34dd7e08ff3be3649ada0b4e9cd1ba7b, type: 3}
+  - key: enemy_explosive
+    sprite: {fileID: 21300000, guid: 08c8cbae0695477489ab414e7272434f, type: 3}
+  - key: enemy_fast
+    sprite: {fileID: 21300000, guid: 5de8cd048b0986b44a16f7f3911f3e60, type: 3}
+  - key: enemy_flying
+    sprite: {fileID: 21300000, guid: ad7a591191407a140b802cf00f40a39e, type: 3}
+  - key: enemy_healer
+    sprite: {fileID: 21300000, guid: 1970babc35f7ea84f9aef2599b1a2ab7, type: 3}
+  - key: enemy_normal
+    sprite: {fileID: 21300000, guid: 2e0bebfcfe565284487df179f9901f6c, type: 3}
+  - key: enemy_shield
+    sprite: {fileID: 21300000, guid: d3e29134f48bb2e4ea4a1c4b88b97b07, type: 3}
+  - key: fx_bullet
+    sprite: {fileID: 21300000, guid: 43fec35d76bb1464caf6be63b8940757, type: 3}
+  - key: fx_chain_flame
+    sprite: {fileID: 21300000, guid: 75023a1d3d8b8d04c8bfc5ef1e34739c, type: 3}
+  - key: fx_explosion
+    sprite: {fileID: 21300000, guid: b1106e8662a8aa64c9b9fe263add4b7b, type: 3}
+  - key: fx_gold_burst
+    sprite: {fileID: 21300000, guid: bf84212502ebf98429e29b445b02b32f, type: 3}
+  - key: fx_good
+    sprite: {fileID: 21300000, guid: 805cdc2015765b64aa8d0992c142676c, type: 3}
+  - key: fx_great
+    sprite: {fileID: 21300000, guid: 6c715b84c4c81d841b68ee3f62f89653, type: 3}
+  - key: fx_heal
+    sprite: {fileID: 21300000, guid: a1304522c3a8cbb40afa473333d7f434, type: 3}
+  - key: fx_ice
+    sprite: {fileID: 21300000, guid: a98b4dd9a69f44a47b92df44eff28e59, type: 3}
+  - key: fx_lightning
+    sprite: {fileID: 21300000, guid: fb679e0199d8bed488cb2c33b78f98ea, type: 3}
+  - key: fx_miss
+    sprite: {fileID: 21300000, guid: b6f7eeeaeed2e824891c4f1c1965f7c9, type: 3}
+  - key: fx_muzzle
+    sprite: {fileID: 21300000, guid: 70794696f2595574391fbbd447b7e26d, type: 3}
+  - key: fx_rhythm_ring
+    sprite: {fileID: 21300000, guid: 73f7a2804808a8d459d1c12513947aea, type: 3}
+  - key: fx_shield_break
+    sprite: {fileID: 21300000, guid: 52ee30185a4a6f541b463901034ba89f, type: 3}
+  - key: fx_ultimate
+    sprite: {fileID: 21300000, guid: 4098318ce8fbf4148942d54258d551d7, type: 3}
+  - key: fx_wall_spark
+    sprite: {fileID: 21300000, guid: d7963899122e34146a7d94835eb18544, type: 3}
+  - key: fx_weakpoint
+    sprite: {fileID: 21300000, guid: 7decbc53f25b74e4595b14b8f2cf9e7a, type: 3}
+  - key: ui_bar_chain
+    sprite: {fileID: 21300000, guid: a66e040c309689f41a7b874f08e8149a, type: 3}
+  - key: ui_bar_wall
+    sprite: {fileID: 21300000, guid: a09401232dc2af64190ef31fe907e68e, type: 3}
+  - key: ui_btn_back
+    sprite: {fileID: 21300000, guid: 880be42e75946bd4fb969070508752f3, type: 3}
+  - key: ui_btn_chapter
+    sprite: {fileID: 21300000, guid: bc7e8a2129e15974bbfb84367b33e2ae, type: 3}
+  - key: ui_btn_close
+    sprite: {fileID: 21300000, guid: 44324b73c4219d54b9619819fe68aded, type: 3}
+  - key: ui_btn_continue
+    sprite: {fileID: 21300000, guid: 1bd2f27e688126c429cacf74b71acf6d, type: 3}
+  - key: ui_btn_exit
+    sprite: {fileID: 21300000, guid: b690215bac0f94a479f9eb2529478b4e, type: 3}
+  - key: ui_btn_pause
+    sprite: {fileID: 21300000, guid: 6ced1480130b9d34c912b6e943a212c9, type: 3}
+  - key: ui_btn_play
+    sprite: {fileID: 21300000, guid: f8ae6d6ca475ddf45beaf126d48ffdc9, type: 3}
+  - key: ui_btn_rhythm
+    sprite: {fileID: 21300000, guid: cb4d23959c8f0784f9c8edc878bafa2a, type: 3}
+  - key: ui_btn_settings
+    sprite: {fileID: 21300000, guid: db2fef817d065984c8ef5c496ea358f6, type: 3}
+  - key: ui_btn_start
+    sprite: {fileID: 21300000, guid: cd6df192b3d6dd2429437f167add6037, type: 3}
+  - key: ui_btn_ultimate
+    sprite: {fileID: 21300000, guid: 144b11dacc570b949b346e739add8342, type: 3}
+  - key: ui_card_empty
+    sprite: {fileID: 21300000, guid: 87f7af05c20579e498ee39232f3697b3, type: 3}
+  - key: ui_card_locked
+    sprite: {fileID: 21300000, guid: e1a1200046872b44c9e6c6e36d26bffe, type: 3}
+  - key: ui_chest
+    sprite: {fileID: 21300000, guid: 86870364039c92447b9b597d4ffdce2f, type: 3}
+  - key: ui_gift
+    sprite: {fileID: 21300000, guid: 87d4525eb7c163c4fa87eae9928334e3, type: 3}
+  - key: ui_icon_blue
+    sprite: {fileID: 21300000, guid: 07a4b96dedb59c64ab086a4db527ddc4, type: 3}
+  - key: ui_icon_diamond
+    sprite: {fileID: 21300000, guid: 1e52b29829da6e34db9c37199193343d, type: 3}
+  - key: ui_icon_gold
+    sprite: {fileID: 21300000, guid: e3f38da8b7d7e814e97a2b5f7ad57fdf, type: 3}
+  - key: ui_nav_character
+    sprite: {fileID: 21300000, guid: 537e1c18d14eb57489e01d729a4f32b9, type: 3}
+  - key: ui_nav_gun
+    sprite: {fileID: 21300000, guid: f961cc46a32800d428f9862cb43c0a27, type: 3}
+  - key: ui_nav_quest
+    sprite: {fileID: 21300000, guid: e82d08cc3a802aa4da2b00f78e55659e, type: 3}
+  - key: ui_nav_shop
+    sprite: {fileID: 21300000, guid: 23e2a503cfa16a44ea9e57be19e3fd48, type: 3}
+  - key: ui_nav_tower
+    sprite: {fileID: 21300000, guid: 9364799e371f58e4db0175d3645b93ea, type: 3}
+  - key: ui_nav_wall
+    sprite: {fileID: 21300000, guid: c9d62b8ead6ced84f9e910c1915036a0, type: 3}
+  - key: ui_star_off
+    sprite: {fileID: 21300000, guid: d411a46fb2514ac4a8e110a8146ce4f3, type: 3}
+  - key: ui_star_on
+    sprite: {fileID: 21300000, guid: e37d30d07e3bd044db5e84aa9dec3a8e, type: 3}
+  - key: ui_trophy
+    sprite: {fileID: 21300000, guid: 9f9379cfdde4a2d43ac41c5162348ae6, type: 3}

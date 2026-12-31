@@ -1,0 +1,857 @@
+[
+  {
+    "category": "UI",
+    "name": "ui_btn_play",
+    "path": "Assets/Art/Sprites/UI/ui_btn_play.png",
+    "width": 413,
+    "height": 203,
+    "pivot": "(0.50, 0.50)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "UI",
+    "name": "ui_btn_start",
+    "path": "Assets/Art/Sprites/UI/ui_btn_start.png",
+    "width": 314,
+    "height": 148,
+    "pivot": "(0.50, 0.50)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "UI",
+    "name": "ui_btn_continue",
+    "path": "Assets/Art/Sprites/UI/ui_btn_continue.png",
+    "width": 311,
+    "height": 148,
+    "pivot": "(0.50, 0.50)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "UI",
+    "name": "ui_btn_exit",
+    "path": "Assets/Art/Sprites/UI/ui_btn_exit.png",
+    "width": 307,
+    "height": 149,
+    "pivot": "(0.50, 0.50)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "UI",
+    "name": "ui_btn_pause",
+    "path": "Assets/Art/Sprites/UI/ui_btn_pause.png",
+    "width": 189,
+    "height": 199,
+    "pivot": "(0.50, 0.50)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "UI",
+    "name": "ui_btn_settings",
+    "path": "Assets/Art/Sprites/UI/ui_btn_settings.png",
+    "width": 190,
+    "height": 199,
+    "pivot": "(0.50, 0.50)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "UI",
+    "name": "ui_btn_back",
+    "path": "Assets/Art/Sprites/UI/ui_btn_back.png",
+    "width": 189,
+    "height": 199,
+    "pivot": "(0.50, 0.50)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "UI",
+    "name": "ui_btn_close",
+    "path": "Assets/Art/Sprites/UI/ui_btn_close.png",
+    "width": 187,
+    "height": 199,
+    "pivot": "(0.50, 0.50)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "UI",
+    "name": "ui_star_on",
+    "path": "Assets/Art/Sprites/UI/ui_star_on.png",
+    "width": 116,
+    "height": 115,
+    "pivot": "(0.50, 0.50)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "UI",
+    "name": "ui_star_off",
+    "path": "Assets/Art/Sprites/UI/ui_star_off.png",
+    "width": 111,
+    "height": 110,
+    "pivot": "(0.50, 0.50)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "UI",
+    "name": "ui_chest",
+    "path": "Assets/Art/Sprites/UI/ui_chest.png",
+    "width": 196,
+    "height": 174,
+    "pivot": "(0.50, 0.50)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "UI",
+    "name": "ui_trophy",
+    "path": "Assets/Art/Sprites/UI/ui_trophy.png",
+    "width": 192,
+    "height": 173,
+    "pivot": "(0.50, 0.50)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "UI",
+    "name": "ui_gift",
+    "path": "Assets/Art/Sprites/UI/ui_gift.png",
+    "width": 170,
+    "height": 172,
+    "pivot": "(0.50, 0.50)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "UI",
+    "name": "ui_btn_chapter",
+    "path": "Assets/Art/Sprites/UI/ui_btn_chapter.png",
+    "width": 174,
+    "height": 177,
+    "pivot": "(0.50, 0.50)",
+    "note": "Direct cut (extra map icon)"
+  },
+  {
+    "category": "UI",
+    "name": "ui_nav_quest",
+    "path": "Assets/Art/Sprites/UI/ui_nav_quest.png",
+    "width": 176,
+    "height": 178,
+    "pivot": "(0.50, 0.50)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "UI",
+    "name": "ui_nav_shop",
+    "path": "Assets/Art/Sprites/UI/ui_nav_shop.png",
+    "width": 174,
+    "height": 176,
+    "pivot": "(0.50, 0.50)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "UI",
+    "name": "ui_nav_character",
+    "path": "Assets/Art/Sprites/UI/ui_nav_character.png",
+    "width": 174,
+    "height": 181,
+    "pivot": "(0.50, 0.50)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "UI",
+    "name": "ui_nav_gun",
+    "path": "Assets/Art/Sprites/UI/ui_nav_gun.png",
+    "width": 174,
+    "height": 177,
+    "pivot": "(0.50, 0.50)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "UI",
+    "name": "ui_nav_tower",
+    "path": "Assets/Art/Sprites/UI/ui_nav_tower.png",
+    "width": 177,
+    "height": 178,
+    "pivot": "(0.50, 0.50)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "UI",
+    "name": "ui_nav_wall",
+    "path": "Assets/Art/Sprites/UI/ui_nav_wall.png",
+    "width": 177,
+    "height": 179,
+    "pivot": "(0.50, 0.50)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "UI",
+    "name": "ui_icon_gold",
+    "path": "Assets/Art/Sprites/UI/ui_icon_gold.png",
+    "width": 188,
+    "height": 193,
+    "pivot": "(0.50, 0.50)",
+    "note": "Re-sliced from ui_09.png"
+  },
+  {
+    "category": "UI",
+    "name": "ui_icon_diamond",
+    "path": "Assets/Art/Sprites/UI/ui_icon_diamond.png",
+    "width": 162,
+    "height": 168,
+    "pivot": "(0.50, 0.50)",
+    "note": "Re-sliced from ui_09.png"
+  },
+  {
+    "category": "UI",
+    "name": "ui_icon_blue",
+    "path": "Assets/Art/Sprites/UI/ui_icon_blue.png",
+    "width": 195,
+    "height": 184,
+    "pivot": "(0.50, 0.50)",
+    "note": "Re-sliced from ui_09.png"
+  },
+  {
+    "category": "UI",
+    "name": "ui_bar_wall",
+    "path": "Assets/Art/Sprites/UI/ui_bar_wall.png",
+    "width": 687,
+    "height": 162,
+    "pivot": "(0.50, 0.50)",
+    "note": "Re-sliced from ui_09.png"
+  },
+  {
+    "category": "UI",
+    "name": "ui_bar_chain",
+    "path": "Assets/Art/Sprites/UI/ui_bar_chain.png",
+    "width": 492,
+    "height": 170,
+    "pivot": "(0.50, 0.50)",
+    "note": "Re-sliced from ui_09.png"
+  },
+  {
+    "category": "UI",
+    "name": "ui_btn_rhythm",
+    "path": "Assets/Art/Sprites/UI/ui_btn_rhythm.png",
+    "width": 336,
+    "height": 327,
+    "pivot": "(0.50, 0.50)",
+    "note": "Re-sliced from ui_09.png (clean top edge)"
+  },
+  {
+    "category": "UI",
+    "name": "ui_btn_ultimate",
+    "path": "Assets/Art/Sprites/UI/ui_btn_ultimate.png",
+    "width": 418,
+    "height": 358,
+    "pivot": "(0.50, 0.50)",
+    "note": "Re-sliced from ui_09.png"
+  },
+  {
+    "category": "UI",
+    "name": "ui_card_empty",
+    "path": "Assets/Art/Sprites/UI/ui_card_empty.png",
+    "width": 346,
+    "height": 417,
+    "pivot": "(0.50, 0.50)",
+    "note": "Re-sliced from ui_09.png"
+  },
+  {
+    "category": "UI",
+    "name": "ui_card_locked",
+    "path": "Assets/Art/Sprites/UI/ui_card_locked.png",
+    "width": 368,
+    "height": 417,
+    "pivot": "(0.50, 0.50)",
+    "note": "Re-sliced from ui_09.png"
+  },
+  {
+    "category": "Characters",
+    "name": "hero_shoot",
+    "path": "Assets/Art/Sprites/Characters/hero_shoot.png",
+    "width": 390,
+    "height": 312,
+    "pivot": "(0.50, 0.08)",
+    "note": "Re-sliced from hero_thap_thanh_01.png left of x=391"
+  },
+  {
+    "category": "Characters",
+    "name": "hero_ultimate",
+    "path": "Assets/Art/Sprites/Characters/hero_ultimate.png",
+    "width": 331,
+    "height": 427,
+    "pivot": "(0.50, 0.08)",
+    "note": "Re-sliced from hero_thap_thanh_01.png right of x=391"
+  },
+  {
+    "category": "Characters",
+    "name": "hero_idle",
+    "path": "Assets/Art/Sprites/Characters/hero_idle.png",
+    "width": 337,
+    "height": 308,
+    "pivot": "(0.50, 0.08)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "Characters",
+    "name": "tower_ice_locked",
+    "path": "Assets/Art/Sprites/Characters/tower_ice_locked.png",
+    "width": 213,
+    "height": 382,
+    "pivot": "(0.50, 0.08)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "Characters",
+    "name": "tower_lightning_locked",
+    "path": "Assets/Art/Sprites/Characters/tower_lightning_locked.png",
+    "width": 213,
+    "height": 382,
+    "pivot": "(0.50, 0.08)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "Characters",
+    "name": "gun_main",
+    "path": "Assets/Art/Sprites/Characters/gun_main.png",
+    "width": 242,
+    "height": 116,
+    "pivot": "(0.50, 0.50)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "Characters",
+    "name": "tower_machine",
+    "path": "Assets/Art/Sprites/Characters/tower_machine.png",
+    "width": 214,
+    "height": 209,
+    "pivot": "(0.50, 0.15)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "Characters",
+    "name": "tower_cannon",
+    "path": "Assets/Art/Sprites/Characters/tower_cannon.png",
+    "width": 226,
+    "height": 238,
+    "pivot": "(0.50, 0.15)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "Characters",
+    "name": "wall_full",
+    "path": "Assets/Art/Sprites/Characters/wall_full.png",
+    "width": 569,
+    "height": 495,
+    "pivot": "(0.50, 0.00)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "Characters",
+    "name": "wall_damaged",
+    "path": "Assets/Art/Sprites/Characters/wall_damaged.png",
+    "width": 583,
+    "height": 516,
+    "pivot": "(0.50, 0.00)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "Characters",
+    "name": "ground_tile",
+    "path": "Assets/Art/Sprites/Characters/ground_tile.png",
+    "width": 537,
+    "height": 321,
+    "pivot": "(0.50, 0.50)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "Characters",
+    "name": "deco_crystal",
+    "path": "Assets/Art/Sprites/Characters/deco_crystal.png",
+    "width": 405,
+    "height": 306,
+    "pivot": "(0.50, 0.10)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "Enemies",
+    "name": "enemy_armor",
+    "path": "Assets/Art/Sprites/Enemies/enemy_armor.png",
+    "width": 215,
+    "height": 207,
+    "pivot": "(0.50, 0.08)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "Enemies",
+    "name": "enemy_shield",
+    "path": "Assets/Art/Sprites/Enemies/enemy_shield.png",
+    "width": 264,
+    "height": 266,
+    "pivot": "(0.50, 0.08)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "Enemies",
+    "name": "enemy_explosive",
+    "path": "Assets/Art/Sprites/Enemies/enemy_explosive.png",
+    "width": 213,
+    "height": 269,
+    "pivot": "(0.50, 0.08)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "Enemies",
+    "name": "enemy_normal",
+    "path": "Assets/Art/Sprites/Enemies/enemy_normal.png",
+    "width": 218,
+    "height": 176,
+    "pivot": "(0.50, 0.08)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "Enemies",
+    "name": "enemy_fast",
+    "path": "Assets/Art/Sprites/Enemies/enemy_fast.png",
+    "width": 177,
+    "height": 172,
+    "pivot": "(0.50, 0.08)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "Enemies",
+    "name": "enemy_breaker",
+    "path": "Assets/Art/Sprites/Enemies/enemy_breaker.png",
+    "width": 221,
+    "height": 290,
+    "pivot": "(0.50, 0.08)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "Enemies",
+    "name": "enemy_elite",
+    "path": "Assets/Art/Sprites/Enemies/enemy_elite.png",
+    "width": 266,
+    "height": 305,
+    "pivot": "(0.50, 0.08)",
+    "note": "Re-sliced from quai_boss_07.png left of x=266"
+  },
+  {
+    "category": "Enemies",
+    "name": "boss_dragon",
+    "path": "Assets/Art/Sprites/Enemies/boss_dragon.png",
+    "width": 252,
+    "height": 243,
+    "pivot": "(0.50, 0.08)",
+    "note": "Re-sliced from quai_boss_07.png right of x=266"
+  },
+  {
+    "category": "Enemies",
+    "name": "enemy_flying",
+    "path": "Assets/Art/Sprites/Enemies/enemy_flying.png",
+    "width": 245,
+    "height": 253,
+    "pivot": "(0.50, 0.08)",
+    "note": "Re-sliced from quai_boss_08.png left of x=245"
+  },
+  {
+    "category": "Enemies",
+    "name": "enemy_healer",
+    "path": "Assets/Art/Sprites/Enemies/enemy_healer.png",
+    "width": 193,
+    "height": 241,
+    "pivot": "(0.50, 0.08)",
+    "note": "Re-sliced from quai_boss_08.png right of x=245"
+  },
+  {
+    "category": "FX",
+    "name": "fx_rhythm_ring",
+    "path": "Assets/Art/Sprites/FX/fx_rhythm_ring.png",
+    "width": 325,
+    "height": 316,
+    "pivot": "(0.50, 0.50)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "FX",
+    "name": "fx_great",
+    "path": "Assets/Art/Sprites/FX/fx_great.png",
+    "width": 361,
+    "height": 168,
+    "pivot": "(0.50, 0.50)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "FX",
+    "name": "fx_good",
+    "path": "Assets/Art/Sprites/FX/fx_good.png",
+    "width": 358,
+    "height": 159,
+    "pivot": "(0.50, 0.50)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "FX",
+    "name": "fx_miss",
+    "path": "Assets/Art/Sprites/FX/fx_miss.png",
+    "width": 355,
+    "height": 148,
+    "pivot": "(0.50, 0.50)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "FX",
+    "name": "fx_chain_flame",
+    "path": "Assets/Art/Sprites/FX/fx_chain_flame.png",
+    "width": 312,
+    "height": 338,
+    "pivot": "(0.50, 0.50)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "FX",
+    "name": "fx_muzzle",
+    "path": "Assets/Art/Sprites/FX/fx_muzzle.png",
+    "width": 348,
+    "height": 273,
+    "pivot": "(0.50, 0.50)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "FX",
+    "name": "fx_explosion",
+    "path": "Assets/Art/Sprites/FX/fx_explosion.png",
+    "width": 356,
+    "height": 331,
+    "pivot": "(0.50, 0.50)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "FX",
+    "name": "fx_bullet",
+    "path": "Assets/Art/Sprites/FX/fx_bullet.png",
+    "width": 400,
+    "height": 141,
+    "pivot": "(0.50, 0.50)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "FX",
+    "name": "fx_ultimate",
+    "path": "Assets/Art/Sprites/FX/fx_ultimate.png",
+    "width": 388,
+    "height": 399,
+    "pivot": "(0.50, 0.50)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "FX",
+    "name": "fx_lightning",
+    "path": "Assets/Art/Sprites/FX/fx_lightning.png",
+    "width": 309,
+    "height": 319,
+    "pivot": "(0.50, 0.50)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "FX",
+    "name": "fx_shield_break",
+    "path": "Assets/Art/Sprites/FX/fx_shield_break.png",
+    "width": 331,
+    "height": 323,
+    "pivot": "(0.50, 0.50)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "FX",
+    "name": "fx_weakpoint",
+    "path": "Assets/Art/Sprites/FX/fx_weakpoint.png",
+    "width": 318,
+    "height": 312,
+    "pivot": "(0.50, 0.50)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "FX",
+    "name": "fx_gold_burst",
+    "path": "Assets/Art/Sprites/FX/fx_gold_burst.png",
+    "width": 335,
+    "height": 335,
+    "pivot": "(0.50, 0.50)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "FX",
+    "name": "fx_wall_spark",
+    "path": "Assets/Art/Sprites/FX/fx_wall_spark.png",
+    "width": 339,
+    "height": 314,
+    "pivot": "(0.50, 0.50)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "FX",
+    "name": "fx_heal",
+    "path": "Assets/Art/Sprites/FX/fx_heal.png",
+    "width": 308,
+    "height": 286,
+    "pivot": "(0.50, 0.50)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "FX",
+    "name": "fx_ice",
+    "path": "Assets/Art/Sprites/FX/fx_ice.png",
+    "width": 335,
+    "height": 292,
+    "pivot": "(0.50, 0.50)",
+    "note": "Direct cut"
+  },
+  {
+    "category": "Animation",
+    "name": "hero_idle_01",
+    "path": "Assets/Art/Sprites/Animation/hero_idle_01.png",
+    "width": 317,
+    "height": 318,
+    "pivot": "(0.50, 0.08)",
+    "note": "Normalized 4-frame idle"
+  },
+  {
+    "category": "Animation",
+    "name": "hero_idle_02",
+    "path": "Assets/Art/Sprites/Animation/hero_idle_02.png",
+    "width": 317,
+    "height": 318,
+    "pivot": "(0.50, 0.08)",
+    "note": "Normalized 4-frame idle"
+  },
+  {
+    "category": "Animation",
+    "name": "hero_idle_03",
+    "path": "Assets/Art/Sprites/Animation/hero_idle_03.png",
+    "width": 317,
+    "height": 318,
+    "pivot": "(0.50, 0.08)",
+    "note": "Normalized 4-frame idle"
+  },
+  {
+    "category": "Animation",
+    "name": "hero_idle_04",
+    "path": "Assets/Art/Sprites/Animation/hero_idle_04.png",
+    "width": 317,
+    "height": 318,
+    "pivot": "(0.50, 0.08)",
+    "note": "Normalized 4-frame idle"
+  },
+  {
+    "category": "Animation",
+    "name": "hero_shoot_01",
+    "path": "Assets/Art/Sprites/Animation/hero_shoot_01.png",
+    "width": 404,
+    "height": 358,
+    "pivot": "(0.50, 0.08)",
+    "note": "Clean 4-frame shoot cycle (animation_01, animation_05, hero_shoot, animation_02)"
+  },
+  {
+    "category": "Animation",
+    "name": "hero_shoot_02",
+    "path": "Assets/Art/Sprites/Animation/hero_shoot_02.png",
+    "width": 404,
+    "height": 358,
+    "pivot": "(0.50, 0.08)",
+    "note": "Clean 4-frame shoot cycle (animation_01, animation_05, hero_shoot, animation_02)"
+  },
+  {
+    "category": "Animation",
+    "name": "hero_shoot_03",
+    "path": "Assets/Art/Sprites/Animation/hero_shoot_03.png",
+    "width": 404,
+    "height": 358,
+    "pivot": "(0.50, 0.08)",
+    "note": "Clean 4-frame shoot cycle (animation_01, animation_05, hero_shoot, animation_02)"
+  },
+  {
+    "category": "Animation",
+    "name": "hero_shoot_04",
+    "path": "Assets/Art/Sprites/Animation/hero_shoot_04.png",
+    "width": 404,
+    "height": 358,
+    "pivot": "(0.50, 0.08)",
+    "note": "Clean 4-frame shoot cycle (animation_01, animation_05, hero_shoot, animation_02)"
+  },
+  {
+    "category": "Animation",
+    "name": "enemy_normal_climb_01",
+    "path": "Assets/Art/Sprites/Animation/enemy_normal_climb_01.png",
+    "width": 202,
+    "height": 205,
+    "pivot": "(0.50, 0.08)",
+    "note": "Normalized 4-frame climb"
+  },
+  {
+    "category": "Animation",
+    "name": "enemy_normal_climb_02",
+    "path": "Assets/Art/Sprites/Animation/enemy_normal_climb_02.png",
+    "width": 202,
+    "height": 205,
+    "pivot": "(0.50, 0.08)",
+    "note": "Normalized 4-frame climb"
+  },
+  {
+    "category": "Animation",
+    "name": "enemy_normal_climb_03",
+    "path": "Assets/Art/Sprites/Animation/enemy_normal_climb_03.png",
+    "width": 202,
+    "height": 205,
+    "pivot": "(0.50, 0.08)",
+    "note": "Normalized 4-frame climb"
+  },
+  {
+    "category": "Animation",
+    "name": "enemy_normal_climb_04",
+    "path": "Assets/Art/Sprites/Animation/enemy_normal_climb_04.png",
+    "width": 202,
+    "height": 205,
+    "pivot": "(0.50, 0.08)",
+    "note": "Normalized 4-frame climb"
+  },
+  {
+    "category": "Animation",
+    "name": "enemy_fast_climb_01",
+    "path": "Assets/Art/Sprites/Animation/enemy_fast_climb_01.png",
+    "width": 208,
+    "height": 203,
+    "pivot": "(0.50, 0.08)",
+    "note": "Normalized 4-frame climb"
+  },
+  {
+    "category": "Animation",
+    "name": "enemy_fast_climb_02",
+    "path": "Assets/Art/Sprites/Animation/enemy_fast_climb_02.png",
+    "width": 208,
+    "height": 203,
+    "pivot": "(0.50, 0.08)",
+    "note": "Normalized 4-frame climb"
+  },
+  {
+    "category": "Animation",
+    "name": "enemy_fast_climb_03",
+    "path": "Assets/Art/Sprites/Animation/enemy_fast_climb_03.png",
+    "width": 208,
+    "height": 203,
+    "pivot": "(0.50, 0.08)",
+    "note": "Normalized 4-frame climb"
+  },
+  {
+    "category": "Animation",
+    "name": "enemy_fast_climb_04",
+    "path": "Assets/Art/Sprites/Animation/enemy_fast_climb_04.png",
+    "width": 208,
+    "height": 203,
+    "pivot": "(0.50, 0.08)",
+    "note": "Normalized 4-frame climb"
+  },
+  {
+    "category": "Animation",
+    "name": "enemy_shield_climb_01",
+    "path": "Assets/Art/Sprites/Animation/enemy_shield_climb_01.png",
+    "width": 280,
+    "height": 310,
+    "pivot": "(0.50, 0.08)",
+    "note": "Normalized 4-frame climb"
+  },
+  {
+    "category": "Animation",
+    "name": "enemy_shield_climb_02",
+    "path": "Assets/Art/Sprites/Animation/enemy_shield_climb_02.png",
+    "width": 280,
+    "height": 310,
+    "pivot": "(0.50, 0.08)",
+    "note": "Normalized 4-frame climb"
+  },
+  {
+    "category": "Animation",
+    "name": "enemy_shield_climb_03",
+    "path": "Assets/Art/Sprites/Animation/enemy_shield_climb_03.png",
+    "width": 280,
+    "height": 310,
+    "pivot": "(0.50, 0.08)",
+    "note": "Normalized 4-frame climb"
+  },
+  {
+    "category": "Animation",
+    "name": "enemy_shield_climb_04",
+    "path": "Assets/Art/Sprites/Animation/enemy_shield_climb_04.png",
+    "width": 280,
+    "height": 310,
+    "pivot": "(0.50, 0.08)",
+    "note": "Normalized 4-frame climb"
+  },
+  {
+    "category": "Animation",
+    "name": "boss_climb_01",
+    "path": "Assets/Art/Sprites/Animation/boss_climb_01.png",
+    "width": 336,
+    "height": 307,
+    "pivot": "(0.50, 0.08)",
+    "note": "Frames 1-2 from animation_19/20; frames 3-4 split from animation_21 at x=320"
+  },
+  {
+    "category": "Animation",
+    "name": "boss_climb_02",
+    "path": "Assets/Art/Sprites/Animation/boss_climb_02.png",
+    "width": 336,
+    "height": 307,
+    "pivot": "(0.50, 0.08)",
+    "note": "Frames 1-2 from animation_19/20; frames 3-4 split from animation_21 at x=320"
+  },
+  {
+    "category": "Animation",
+    "name": "boss_climb_03",
+    "path": "Assets/Art/Sprites/Animation/boss_climb_03.png",
+    "width": 336,
+    "height": 307,
+    "pivot": "(0.50, 0.08)",
+    "note": "Frames 1-2 from animation_19/20; frames 3-4 split from animation_21 at x=320"
+  },
+  {
+    "category": "Animation",
+    "name": "boss_climb_04",
+    "path": "Assets/Art/Sprites/Animation/boss_climb_04.png",
+    "width": 336,
+    "height": 307,
+    "pivot": "(0.50, 0.08)",
+    "note": "Frames 1-2 from animation_19/20; frames 3-4 split from animation_21 at x=320"
+  },
+  {
+    "category": "Background",
+    "name": "bg_sky_islands",
+    "path": "Assets/Art/Sprites/Background/bg_sky_islands.png",
+    "width": 1152,
+    "height": 502,
+    "pivot": "(0.50, 0.50)",
+    "note": "Sliced from BO_NEN_LOP_THANH_SAN.webp y=0..502"
+  },
+  {
+    "category": "Background",
+    "name": "bg_mountains_waterfalls",
+    "path": "Assets/Art/Sprites/Background/bg_mountains_waterfalls.png",
+    "width": 1152,
+    "height": 512,
+    "pivot": "(0.50, 0.50)",
+    "note": "Sliced from BO_NEN_LOP_THANH_SAN.webp y=516..1028"
+  },
+  {
+    "category": "Background",
+    "name": "bg_stone_courtyard",
+    "path": "Assets/Art/Sprites/Background/bg_stone_courtyard.png",
+    "width": 1152,
+    "height": 504,
+    "pivot": "(0.50, 0.50)",
+    "note": "Sliced from BO_NEN_LOP_THANH_SAN.webp y=1042..1546"
+  },
+  {
+    "category": "Background",
+    "name": "bg_wall_front",
+    "path": "Assets/Art/Sprites/Background/bg_wall_front.png",
+    "width": 1152,
+    "height": 488,
+    "pivot": "(0.50, 0.50)",
+    "note": "Sliced from BO_NEN_LOP_THANH_SAN.webp y=1560..2048"
+  }
+]
