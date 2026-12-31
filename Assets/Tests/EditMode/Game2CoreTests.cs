@@ -239,5 +239,66 @@ namespace Game2.Tests
             if (File.Exists(path)) File.Delete(path);
             if (File.Exists(bak)) File.Delete(bak);
         }
+
+        [Test]
+        public void RhythmJudge_Overheat_BlocksImmediateRetry_AndExpiresAfter400ms()
+        {
+            var judge = new RhythmJudge(cycleSeconds: 0.65f, overheatSeconds: 0.4f);
+            judge.Reset(0.0);
+
+            var miss = judge.JudgeTap(0.28); // > 210ms from beat 0
+            Assert.IsTrue(miss.Accepted);
+            Assert.AreEqual(RhythmGrade.Miss, miss.Grade);
+            Assert.IsTrue(judge.IsOverheated(0.35));
+            Assert.Greater(judge.GetOverheatProgress01(0.35), 0.5f);
+
+            var blocked = judge.JudgeTap(0.60); // still inside 0.4s overheat window
+            Assert.IsFalse(blocked.Accepted);
+
+            Assert.IsFalse(judge.IsOverheated(0.69));
+            var recovered = judge.JudgeTap(0.69); // cycle 1, +40ms -> Great
+            Assert.IsTrue(recovered.Accepted);
+            Assert.AreEqual(RhythmGrade.Great, recovered.Grade);
+        }
+
+        [Test]
+        public void BetweenWaveOffers_AlwaysThreeCards_CoversHeroTowerWall()
+        {
+            var cfg = GameConfigData.CreateDefault();
+            var purchases = new System.Collections.Generic.Dictionary<UpgradeCardId, int>();
+
+            // Fresh state: slot0 Machine Lv1, slot1 empty, full wall
+            var offers1 = UpgradeOfferRules.BuildThreeOffers(cfg, purchases, 1, TowerKind.MachineGun, 0, TowerKind.None, 5000f, 5000f, 0);
+            Assert.AreEqual(3, offers1.Count);
+            Assert.AreEqual(BetweenWaveOfferKind.HeroCard, offers1[0].Kind);
+            Assert.AreEqual(BetweenWaveOfferKind.TowerBuildOrUpgrade, offers1[1].Kind);
+            Assert.AreEqual(TowerKind.Cannon, offers1[1].TowerKind);
+            Assert.AreEqual(BetweenWaveOfferKind.WallCard, offers1[2].Kind);
+
+            // Low wall HP & maxed hero damage card -> still 3 cards (DurableChain + Tower upgrade + Wall repair)
+            purchases[UpgradeCardId.HeroDamage] = 2;
+            var offers2 = UpgradeOfferRules.BuildThreeOffers(cfg, purchases, 1, TowerKind.MachineGun, 1, TowerKind.Cannon, 2000f, 5000f, 0);
+            Assert.AreEqual(3, offers2.Count);
+            Assert.AreEqual(BetweenWaveOfferKind.HeroCard, offers2[0].Kind);
+            Assert.AreEqual(UpgradeCardId.DurableChain, offers2[0].CardDef.id);
+            Assert.AreEqual(BetweenWaveOfferKind.TowerBuildOrUpgrade, offers2[1].Kind);
+            Assert.AreEqual(BetweenWaveOfferKind.WallRepair, offers2[2].Kind);
+        }
+
+        [Test]
+        public void RhythmJudge_DeterministicOffsets_MatchExactWindows()
+        {
+            var judge = new RhythmJudge(cycleSeconds: 0.65f, greatWindowMs: 90f, goodWindowMs: 210f);
+            judge.Reset(0.0);
+
+            var great = judge.JudgeTap(0.65 + 0.020);
+            Assert.AreEqual(RhythmGrade.Great, great.Grade);
+
+            var good = judge.JudgeTap(1.30 + 0.140);
+            Assert.AreEqual(RhythmGrade.Good, good.Grade);
+
+            var miss = judge.JudgeTap(1.95 + 0.260);
+            Assert.AreEqual(RhythmGrade.Miss, miss.Grade);
+        }
     }
 }

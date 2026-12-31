@@ -78,6 +78,16 @@ namespace Game2.Core
             return nowRealtime < _overheatUntil ? (float)(_overheatUntil - nowRealtime) : 0f;
         }
 
+        public float GetOverheatProgress01(double nowRealtime)
+        {
+            return Math.Max(0f, Math.Min(1f, GetOverheatRemaining(nowRealtime) / Math.Max(0.01f, OverheatSeconds)));
+        }
+
+        public void TriggerOverheat(double nowRealtime)
+        {
+            _overheatUntil = nowRealtime + OverheatSeconds;
+        }
+
         /// <summary>
         /// Normalized ring shrink progress (1 -> 0 -> 1 around the beat).
         /// Beat hits at exact integer multiples of CycleSeconds.

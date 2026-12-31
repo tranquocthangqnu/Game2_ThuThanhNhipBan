@@ -47,6 +47,14 @@ namespace Game2.Gameplay
         public float BossHp { get; private set; }
         public float BossMaxHp { get; private set; }
         public bool BossWeakpointActive { get; private set; }
+        public bool BossTelegraphActive { get; private set; }
+        public float BossTelegraphProgress { get; private set; }
+        public int BossWeakpointHits { get; private set; }
+        public float BossStunRemaining { get; private set; }
+        public int LastChainDelta { get; private set; }
+        public float LastChainDeltaTimer { get; private set; }
+        public float WallHitAlertTimer { get; private set; }
+        public double BattleRealtime => _battleRealtime;
         public EnemyUnit CurrentTarget { get; private set; }
         public RhythmGrade LastGrade { get; private set; } = RhythmGrade.None;
 
@@ -67,6 +75,10 @@ namespace Game2.Gameplay
         private bool _allWavesSpawned;
         private double _battleRealtime;
         private bool _firstWaveStarted;
+        private float _bossTelegraphCooldown = 3.0f;
+        private float _bossTelegraphTimer;
+        private const float BossTelegraphDuration = 2.2f;
+        private const float BossTelegraphInterval = 5.5f;
 
         public event Action<GameScreenState> OnStateChanged;
         public event Action OnHudUpdated;
@@ -149,6 +161,15 @@ namespace Game2.Gameplay
             BossHp = 0f;
             BossMaxHp = 0f;
             BossWeakpointActive = false;
+            BossTelegraphActive = false;
+            BossTelegraphProgress = 0f;
+            BossWeakpointHits = 0;
+            BossStunRemaining = 0f;
+            _bossTelegraphCooldown = 3.0f;
+            _bossTelegraphTimer = 0f;
+            LastChainDelta = 0;
+            LastChainDeltaTimer = 0f;
+            WallHitAlertTimer = 0f;
             LastGrade = RhythmGrade.None;
             _allWavesSpawned = false;
             _battleRealtime = 0.0;
@@ -278,6 +299,7 @@ namespace Game2.Gameplay
             else if (CurrentState == GameScreenState.Upgrade)
             {
                 UpgradeCountdown -= Time.deltaTime;
+                Battlefield.SetRhythmRingVisible(false);
                 if (UpgradeCountdown <= 0f)
                 {
                     SetScreen(GameScreenState.Battle);
@@ -285,10 +307,18 @@ namespace Game2.Gameplay
                 }
                 OnHudUpdated?.Invoke();
             }
+            else if (CurrentState == GameScreenState.Pause ||
+                     CurrentState == GameScreenState.Victory ||
+                     CurrentState == GameScreenState.Defeat ||
+                     (CurrentState == GameScreenState.Settings && (StateBeforeSettings == GameScreenState.Battle || StateBeforeSettings == GameScreenState.Pause)))
+            {
+                // True pause/modal freeze: do NOT advance _battleRealtime, enemies, rhythm ring, or FX!
+                Battlefield.SetRhythmRingVisible(false);
+            }
             else
             {
-                // Keep hero alive/idling on wall in Lobby & submenus
-                Battlefield.TickVisuals(Time.deltaTime, null, 0f);
+                // Keep hero alive/idling on wall in Lobby & meta submenus
+                Battlefield.TickVisuals(Time.deltaTime, null, 0f, false, false, 0f);
             }
         }
 
@@ -296,6 +326,8 @@ namespace Game2.Gameplay
         {
             _battleRealtime += dt;
             Chain.Tick(dt);
+            if (LastChainDeltaTimer > 0f) LastChainDeltaTimer = Mathf.Max(0f, LastChainDeltaTimer - dt);
+            if (WallHitAlertTimer > 0f) WallHitAlertTimer = Mathf.Max(0f, WallHitAlertTimer - dt);
 
             // Spawn enemies
             if (_spawnQueue.Count > 0 && Battlefield.ActiveEnemyCount < Config.maxAliveEnemies)
@@ -313,6 +345,12 @@ namespace Game2.Gameplay
                         BossMaxHp = unit.MaxHp;
                         BossHp = unit.Hp;
                         BossWeakpointActive = true;
+                        BossTelegraphActive = false;
+                        BossTelegraphProgress = 0f;
+                        BossWeakpointHits = 0;
+                        BossStunRemaining = 0f;
+                        _bossTelegraphCooldown = 3.0f;
+                        _bossTelegraphTimer = 0f;
                     }
                     _spawnTimer = Mathf.Clamp(UnityEngine.Random.Range(wave.spawnIntervalMin, wave.spawnIntervalMax) * 0.68f, 0.42f, 0.85f);
                 }
@@ -327,6 +365,7 @@ namespace Game2.Gameplay
 
             // Move enemies & climb solid wall
             var active = Battlefield.GetActiveEnemies();
+            bool sawBoss = false;
             for (int i = 0; i < active.Count; i++)
             {
                 var e = active[i];
@@ -345,8 +384,18 @@ namespace Game2.Gameplay
 
                 if (e.StunTimer > 0f)
                 {
-                    e.StunTimer -= dt;
+                    e.StunTimer = Mathf.Max(0f, e.StunTimer - dt);
                     e.Body.color = new Color(0.95f, 0.95f, 0.4f);
+                    if (e.Def.kind == EnemyKind.Boss)
+                    {
+                        sawBoss = true;
+                        BossHp = e.Hp;
+                        BossStunRemaining = e.StunTimer;
+                        BossWeakpointActive = false;
+                        BossTelegraphActive = false;
+                        BossTelegraphProgress = 0f;
+                        Battlefield.UpdateBossTelegraphVisual(e, false, 0f, true, e.StunTimer, (float)_battleRealtime);
+                    }
                     Battlefield.UpdateEnemyVisualTransform(e);
                     continue;
                 }
@@ -364,8 +413,9 @@ namespace Game2.Gameplay
                     if (e.AttackTimer <= 0f)
                     {
                         e.AttackTimer = e.Def.attackInterval;
-                        ApplyWallDamage(e.Def.wallDamage);
-                        Battlefield.SpawnFx("fx_wall_spark", new Vector3(e.X, Game2Battlefield.WallTopY + 0.3f, 0f), 0.32f, 0.3f, 0.65f, Color.white);
+                        Vector3 hitPos = new Vector3(e.X, Game2Battlefield.WallTopY + 0.35f, 0f);
+                        ApplyWallDamage(e.Def.wallDamage, hitPos);
+                        Battlefield.SpawnFx("fx_wall_spark", hitPos, 0.32f, 0.32f, 0.68f, Color.white);
                         Audio.Play(SfxKind.WallHit);
                         if (CurrentState != GameScreenState.Battle) return;
                     }
@@ -373,12 +423,51 @@ namespace Game2.Gameplay
 
                 if (e.Def.kind == EnemyKind.Boss)
                 {
+                    sawBoss = true;
                     BossHp = e.Hp;
-                    BossWeakpointActive = e.StunTimer <= 0f;
-                    e.WeakpointOverlay.enabled = BossWeakpointActive;
+                    BossStunRemaining = 0f;
+                    BossWeakpointActive = true;
+                    BossWeakpointHits = e.WeakpointGreatHits;
+
+                    // Boss telegraph windup -> heavy wall slam unless stunned by 3 Greats!
+                    if (BossTelegraphActive)
+                    {
+                        _bossTelegraphTimer += dt;
+                        BossTelegraphProgress = Mathf.Clamp01(_bossTelegraphTimer / BossTelegraphDuration);
+                        if (_bossTelegraphTimer >= BossTelegraphDuration)
+                        {
+                            BossTelegraphActive = false;
+                            BossTelegraphProgress = 0f;
+                            _bossTelegraphTimer = 0f;
+                            _bossTelegraphCooldown = BossTelegraphInterval;
+                            Vector3 slamPos = new Vector3(e.X, Game2Battlefield.WallTopY + 0.3f, 0f);
+                            Battlefield.SpawnLayeredBlast(slamPos, 1.05f, new Color(1f, 0.38f, 0.22f), new Color(1f, 0.20f, 0.14f), 8, 3);
+                            ApplyWallDamage(e.Def.wallDamage * 1.4f, slamPos);
+                            Audio.Play(SfxKind.WallHit);
+                            if (CurrentState != GameScreenState.Battle) return;
+                        }
+                    }
+                    else
+                    {
+                        _bossTelegraphCooldown -= dt;
+                        if (_bossTelegraphCooldown <= 0f)
+                        {
+                            BossTelegraphActive = true;
+                            _bossTelegraphTimer = 0f;
+                            BossTelegraphProgress = 0.02f;
+                        }
+                    }
+
+                    Battlefield.UpdateBossTelegraphVisual(e, BossTelegraphActive, BossTelegraphProgress, false, 0f, (float)_battleRealtime);
                 }
 
                 Battlefield.UpdateEnemyVisualTransform(e);
+            }
+            if (!sawBoss)
+            {
+                BossTelegraphActive = false;
+                BossTelegraphProgress = 0f;
+                BossStunRemaining = 0f;
             }
 
             // Update Towers (independent auto-fire)
@@ -387,9 +476,11 @@ namespace Game2.Gameplay
             // Update Projectiles
             TickProjectiles(dt);
 
-            // Visuals + target rhythm ring
+            // Visuals + ALWAYS-VISIBLE multi-layer target rhythm ring + overheat state
             float beatProg = Rhythm.GetBeatProgress01(_battleRealtime);
-            Battlefield.TickVisuals(dt, CurrentTarget, beatProg);
+            bool overheated = Rhythm.IsOverheated(_battleRealtime);
+            float ohProg = Rhythm.GetOverheatProgress01(_battleRealtime);
+            Battlefield.TickVisuals(dt, CurrentTarget, beatProg, true, overheated, ohProg);
 
             // Wave clear / Victory check
             if (_firstWaveStarted && _spawnQueue.Count == 0 && Battlefield.ActiveEnemyCount == 0)
@@ -417,19 +508,72 @@ namespace Game2.Gameplay
             FireHeroShot(res.Grade);
         }
 
+        /// <summary>
+        /// Drives the REAL RhythmJudge with exact deterministic millisecond offsets relative to the next beat cycle.
+        /// Great: +20ms (<=90ms), Good: +140ms (91-210ms), Miss: +260ms (>210ms).
+        /// </summary>
+        public RhythmEvalResult TriggerDeterministicTap(RhythmGrade desiredGrade)
+        {
+            if (CurrentState != GameScreenState.Battle)
+                return new RhythmEvalResult(RhythmGrade.None, 0f, -1, false);
+
+            int nextCycle = Mathf.Max(1, Rhythm.GetCurrentCycleIndex(_battleRealtime) + 1);
+            double offsetSec = desiredGrade switch
+            {
+                RhythmGrade.Great => 0.020,
+                RhythmGrade.Good => 0.140,
+                _ => 0.260
+            };
+            double targetTime = nextCycle * Rhythm.CycleSeconds + (Rhythm.OffsetMs * 0.001) + offsetSec;
+            if (targetTime <= _battleRealtime)
+                targetTime += Rhythm.CycleSeconds;
+            _battleRealtime = targetTime;
+
+            // Ensure any previous overheat has cleared before evaluating the new deterministic tap
+            if (Rhythm.IsOverheated(_battleRealtime))
+                _battleRealtime += Rhythm.OverheatSeconds + 0.05;
+
+            var res = Rhythm.JudgeTap(_battleRealtime);
+            if (res.Accepted) FireHeroShot(res.Grade);
+            return res;
+        }
+
+        public void ForceBossTelegraphForCapture(float progress01 = 0.65f)
+        {
+            BossTelegraphActive = true;
+            BossTelegraphProgress = Mathf.Clamp01(progress01);
+            _bossTelegraphTimer = BossTelegraphProgress * BossTelegraphDuration;
+            _bossTelegraphCooldown = 0f;
+            var active = Battlefield.GetActiveEnemies();
+            for (int i = 0; i < active.Count; i++)
+            {
+                if (active[i].Def.kind == EnemyKind.Boss)
+                    Battlefield.UpdateBossTelegraphVisual(active[i], true, BossTelegraphProgress, false, 0f, (float)_battleRealtime);
+            }
+            OnHudUpdated?.Invoke();
+        }
+
         public void ForceHeroShotForCapture(RhythmGrade grade)
         {
             if (CurrentState != GameScreenState.Battle) return;
+            if (grade == RhythmGrade.Miss)
+                Rhythm.TriggerOverheat(_battleRealtime);
             FireHeroShot(grade);
         }
 
         private void FireHeroShot(RhythmGrade grade)
         {
             LastGrade = grade;
+            int chainBefore = Chain.CurrentChain;
             Chain.ApplyGrade(grade);
-            Battlefield.ShowJudgment(grade);
+            LastChainDelta = Chain.CurrentChain - chainBefore;
+            LastChainDeltaTimer = 0.85f;
+            Battlefield.ShowJudgment(grade, LastChainDelta);
             Battlefield.TriggerHeroShootPose(false);
-            Battlefield.SpawnFx("fx_muzzle", Battlefield.GetHeroMuzzlePos(), 0.16f, 0.28f, 0.45f, Color.white);
+            if (grade == RhythmGrade.Miss)
+                Battlefield.SpawnOverheatSmokeAtHero();
+            else
+                Battlefield.SpawnFx("fx_muzzle", Battlefield.GetHeroMuzzlePos(), 0.16f, 0.28f, 0.45f, Color.white);
 
             Audio.Play(grade == RhythmGrade.Great ? SfxKind.Great : (grade == RhythmGrade.Good ? SfxKind.Good : SfxKind.Miss), Chain.CurrentChain);
             if (grade == RhythmGrade.Great && Save.vibration) Battlefield.ShakeScreen(0.08f);
@@ -478,18 +622,15 @@ namespace Game2.Gameplay
             if (CurrentState != GameScreenState.Battle) return false;
             if (!Chain.TryConsumeUltimate()) return false;
 
-            Battlefield.TriggerHeroShootPose(true);
-            Battlefield.ShakeScreen(0.28f);
-            Audio.Play(SfxKind.Explosion);
-            Battlefield.SpawnFx("fx_ultimate", new Vector3(0f, -1.0f, 0f), 0.65f, 0.8f, 2.2f, Color.white);
-
             var active = Battlefield.GetActiveEnemies();
+            Battlefield.TriggerUltimateSequence(active);
+            Audio.Play(SfxKind.Explosion);
+
             float ultDmg = Config.ultimateDamage * HeroDamageMult;
             for (int i = 0; i < active.Count; i++)
             {
                 var e = active[i];
                 if (!e.Active) continue;
-                Battlefield.SpawnFx("fx_lightning", e.Go.transform.position + Vector3.up * 0.7f, 0.32f, 0.35f, 0.55f, Color.white);
                 ApplyDirectDamageToEnemy(e, ultDmg, RhythmGrade.Great, isHero: true);
             }
             OnHudUpdated?.Invoke();
@@ -569,7 +710,7 @@ namespace Game2.Gameplay
         {
             if (b.IsCannon && b.BlastRadius > 0f)
             {
-                Battlefield.SpawnFx("fx_explosion", b.TargetPos, 0.35f, 0.35f, 0.95f, Color.white);
+                Battlefield.SpawnLayeredBlast(b.TargetPos, 0.95f, new Color(1f, 0.92f, 0.65f), new Color(1f, 0.55f, 0.15f), 8, 3);
                 Audio.Play(SfxKind.Explosion);
                 var active = Battlefield.GetActiveEnemies();
                 for (int i = 0; i < active.Count; i++)
@@ -629,23 +770,39 @@ namespace Game2.Gameplay
 
             if (res.WasBlockedByShield)
             {
-                Battlefield.SpawnFx("fx_ice", e.Go.transform.position + Vector3.up * 0.65f, 0.2f, 0.25f, 0.4f, new Color(0.5f, 0.9f, 1f));
+                Battlefield.SpawnFx("fx_ice", e.Go.transform.position + Vector3.up * 0.65f, 0.24f, 0.28f, 0.48f, new Color(0.55f, 0.90f, 1f));
+                Battlefield.ShowCalloutText(e.Go.transform.position, "CHẶN!", new Color(0.68f, 0.90f, 1f), 1.35f);
                 return;
             }
 
             if (res.BrokeShield)
             {
                 Audio.Play(SfxKind.ShieldBreak);
-                Battlefield.SpawnFx("fx_shield_break", e.Go.transform.position + Vector3.up * 0.65f, 0.48f, 0.45f, 1.05f, Color.white);
-                Battlefield.ShowCalloutText(e.Go.transform.position, "VỠ KHIÊN!", new Color(0.4f, 0.95f, 1f));
+                Battlefield.SpawnFx("fx_shield_break", e.Go.transform.position + Vector3.up * 0.65f, 0.52f, 0.48f, 1.15f, Color.white);
+                Battlefield.SpawnLayeredBlast(e.Go.transform.position + Vector3.up * 0.65f, 0.85f, new Color(0.45f, 0.96f, 1f), new Color(0.25f, 0.78f, 1f), 8, 2);
+                Battlefield.ShowCalloutText(e.Go.transform.position, "VỠ KHIÊN!", new Color(0.38f, 0.96f, 1f), 2.75f);
                 Battlefield.ShakeScreen(0.14f);
+            }
+
+            if (e.Def.kind == EnemyKind.Boss && BossWeakpointActive && grade == RhythmGrade.Great && !res.TriggeredBossStun)
+            {
+                BossWeakpointHits = e.WeakpointGreatHits;
+                Battlefield.ShowCalloutText(e.Go.transform.position, $"ĐIỂM YẾU {e.WeakpointGreatHits}/3!", new Color(1f, 0.86f, 0.22f), 2.55f);
             }
 
             if (res.TriggeredBossStun)
             {
                 e.StunTimer = e.Def.stunDuration;
+                BossWeakpointHits = 0;
+                BossStunRemaining = e.StunTimer;
+                BossTelegraphActive = false;
+                BossTelegraphProgress = 0f;
+                _bossTelegraphTimer = 0f;
+                _bossTelegraphCooldown = BossTelegraphInterval;
                 Audio.Play(SfxKind.BossStun);
-                Battlefield.SpawnFx("fx_ultimate", e.Go.transform.position + Vector3.up * 1.0f, 0.45f, 0.4f, 1.1f, Color.yellow);
+                Battlefield.ClearCalloutsContaining("ĐIỂM YẾU");
+                Battlefield.SpawnLayeredBlast(e.Go.transform.position + Vector3.up * 1.1f, 1.18f, new Color(1f, 0.95f, 0.35f), new Color(1f, 0.78f, 0.16f), 12, 3);
+                Battlefield.UpdateBossTelegraphVisual(e, false, 0f, true, e.StunTimer, (float)_battleRealtime);
             }
 
             Color col = grade == RhythmGrade.Great ? new Color(1f, 0.85f, 0.15f) : (isHero ? Color.white : new Color(0.7f, 0.92f, 1f));
@@ -668,23 +825,26 @@ namespace Game2.Gameplay
                 {
                     BossDead = true;
                     BossActive = false;
+                    BossTelegraphActive = false;
+                    BossTelegraphProgress = 0f;
+                    BossStunRemaining = 0f;
                     BossHp = 0f;
                 }
 
                 if (explode)
                 {
                     Audio.Play(SfxKind.Explosion);
-                    // Multi-layer chain explosion: bright core + shockwave ring + debris sparks
-                    Battlefield.SpawnFx("fx_explosion", pos, 0.48f, 0.42f, 1.25f, new Color(1f, 0.95f, 0.75f));
-                    Battlefield.SpawnFx("fx_explosion", pos, 0.56f, 0.65f, 1.65f, new Color(1f, 0.55f, 0.18f, 0.85f));
-                    Battlefield.SpawnFx("fx_wall_spark", pos, 0.40f, 0.55f, 1.35f, new Color(1f, 0.88f, 0.35f));
-                    Battlefield.ShakeScreen(0.20f);
+                    Battlefield.SpawnLayeredBlast(pos, 1.32f, new Color(1f, 0.88f, 0.42f), new Color(1f, 0.46f, 0.14f), 14, 5);
+                    Battlefield.ShakeScreen(0.22f);
                     var active = Battlefield.GetActiveEnemies();
                     for (int i = 0; i < active.Count; i++)
                     {
                         var other = active[i];
                         if (Vector2.Distance(other.Go.transform.position, pos) <= expRadius)
+                        {
+                            Battlefield.SpawnChainArc(pos, other.Go.transform.position + Vector3.up * 0.5f, new Color(1f, 0.58f, 0.14f, 0.96f));
                             ApplyDirectDamageToEnemy(other, expDmg, RhythmGrade.Good, isHero: false);
+                        }
                     }
                 }
             }
@@ -694,14 +854,19 @@ namespace Game2.Gameplay
             }
         }
 
-        public void ApplyWallDamage(float dmg)
+        public void ApplyWallDamage(float dmg, Vector3? hitPos = null)
         {
             float hp = WallHp;
             bool defeated = CombatRules.ApplyWallDamage(ref hp, dmg);
             WallHp = hp;
+            WallHitAlertTimer = 0.55f;
             Battlefield.SetWallVisual(WallHp / Mathf.Max(1f, WallMaxHp));
             Battlefield.TriggerWallDangerFlash(0.28f);
             Battlefield.ShakeScreen(0.15f);
+            if (hitPos.HasValue)
+            {
+                Battlefield.ShowCalloutText(hitPos.Value, $"-{dmg:0} THÀNH!", new Color(1f, 0.32f, 0.24f), 0.75f);
+            }
             if (defeated)
             {
                 Audio.Play(SfxKind.Defeat);
@@ -718,6 +883,7 @@ namespace Game2.Gameplay
         {
             BattleGold = battleGold;
             WallHp = Mathf.Clamp(WallMaxHp * wallHpRatio, 100f, WallMaxHp);
+            WallHitAlertTimer = 0f;
             Battlefield.SetWallVisual(WallHp / Mathf.Max(1f, WallMaxHp));
             UpgradeCountdown = upgradeCountdown;
             OnHudUpdated?.Invoke();
@@ -739,8 +905,41 @@ namespace Game2.Gameplay
             SetScreen(GameScreenState.Victory);
         }
 
-        // ===== Between-Wave Upgrades =====
+        // ===== Between-Wave Upgrades (Strictly 3 Large Cards) =====
         public int GetCardPurchaseCount(UpgradeCardId id) => CardPurchases.TryGetValue(id, out var c) ? c : 0;
+
+        public List<BetweenWaveOffer> GetBetweenWaveOffers()
+        {
+            var t0 = Battlefield.Towers[0];
+            var t1 = Battlefield.Towers[1];
+            return UpgradeOfferRules.BuildThreeOffers(
+                Config,
+                CardPurchases,
+                t0 != null ? t0.Level : 0,
+                t0 != null ? t0.Kind : TowerKind.None,
+                t1 != null ? t1.Level : 0,
+                t1 != null ? t1.Kind : TowerKind.None,
+                WallHp,
+                WallMaxHp,
+                RepairsThisWave);
+        }
+
+        public bool TryBuyBetweenWaveOffer(BetweenWaveOffer offer)
+        {
+            switch (offer.Kind)
+            {
+                case BetweenWaveOfferKind.HeroCard:
+                case BetweenWaveOfferKind.TowerCard:
+                case BetweenWaveOfferKind.WallCard:
+                    return offer.CardDef != null && TryBuyCard(offer.CardDef);
+                case BetweenWaveOfferKind.TowerBuildOrUpgrade:
+                    return TryBuildOrUpgradeTower(offer.SlotIndex, offer.TowerKind);
+                case BetweenWaveOfferKind.WallRepair:
+                    return TryRepairWall();
+                default:
+                    return false;
+            }
+        }
 
         public bool TryBuyCard(UpgradeCardDef card)
         {

@@ -9,11 +9,19 @@ namespace Game2.Gameplay
         public GameObject Go;
         public SpriteRenderer Body;
         public SpriteRenderer Shadow;
+        public SpriteRenderer ClimbHalo;
         public SpriteRenderer ShieldOverlay;
         public SpriteRenderer WeakpointOverlay;
         public SpriteRenderer TelegraphHalo;
         public SpriteRenderer ClimbWarningBg;
         public TMPro.TextMeshPro ClimbWarning;
+        public GameObject BossTelegraphRoot;
+        public SpriteRenderer BossTelegraphBarBg;
+        public SpriteRenderer BossTelegraphBarFill;
+        public TMPro.TextMeshPro BossTelegraphLabel;
+        public GameObject BossStunRoot;
+        public SpriteRenderer BossStunRing;
+        public TMPro.TextMeshPro BossStunLabel;
         public Transform HpBarRoot;
         public SpriteRenderer HpBarFill;
 
@@ -67,6 +75,23 @@ namespace Game2.Gameplay
         public bool DriftUp;
     }
 
+    public class ParticleUnit
+    {
+        public GameObject Go;
+        public SpriteRenderer Sr;
+        public bool Active;
+        public float Age;
+        public float Duration;
+        public Vector3 Velocity;
+        public float Drag;
+        public float SpinSpeed;
+        public Vector3 StartScale;
+        public Vector3 EndScale;
+        public Color StartColor;
+        public Color EndColor;
+        public bool UseBeamRotation;
+    }
+
     public class TowerSlotView
     {
         public int SlotIndex;
@@ -78,6 +103,7 @@ namespace Game2.Gameplay
         public GameObject Go;
         public SpriteRenderer Sr;
         public SpriteRenderer Muzzle;
+        public SpriteRenderer Pedestal;
     }
 
     public class DamagePopup
