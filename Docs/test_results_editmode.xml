@@ -1,89 +1,89 @@
 <?xml version="1.0" encoding="utf-8"?>
-<test-run id="2" testcasecount="12" result="Passed" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-31 11:05:31Z" end-time="2026-12-31 11:05:31Z" duration="0,1493963">
-  <test-suite type="TestSuite" id="1000" name="Thủ Thành Nhịp Bắn" fullname="Thủ Thành Nhịp Bắn" runstate="Runnable" testcasecount="12" result="Passed" start-time="2026-12-31 11:05:31Z" end-time="2026-12-31 11:05:31Z" duration="0.149396" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+<test-run id="2" testcasecount="12" result="Passed" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-31 11:21:27Z" end-time="2026-12-31 11:21:27Z" duration="0,1242295">
+  <test-suite type="TestSuite" id="1000" name="Thủ Thành Nhịp Bắn" fullname="Thủ Thành Nhịp Bắn" runstate="Runnable" testcasecount="12" result="Passed" start-time="2026-12-31 11:21:27Z" end-time="2026-12-31 11:21:27Z" duration="0.124230" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
     <properties>
       <property name="platform" value="EditMode" />
     </properties>
-    <test-suite type="Assembly" id="1014" name="Game2.Tests.EditMode.dll" fullname="D:/Projects/Game2_ThuThanhNhipBan/Library/ScriptAssemblies/Game2.Tests.EditMode.dll" runstate="Runnable" testcasecount="12" result="Passed" start-time="2026-12-31 11:05:31Z" end-time="2026-12-31 11:05:31Z" duration="0.132485" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <test-suite type="Assembly" id="1014" name="Game2.Tests.EditMode.dll" fullname="D:/Projects/Game2_ThuThanhNhipBan/Library/ScriptAssemblies/Game2.Tests.EditMode.dll" runstate="Runnable" testcasecount="12" result="Passed" start-time="2026-12-31 11:21:27Z" end-time="2026-12-31 11:21:27Z" duration="0.109816" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
       <properties>
-        <property name="_PID" value="33892" />
+        <property name="_PID" value="12604" />
         <property name="_APPDOMAIN" value="Unity Child Domain" />
         <property name="platform" value="EditMode" />
         <property name="EditorOnly" value="True" />
       </properties>
-      <test-suite type="TestSuite" id="1015" name="Game2" fullname="Game2" runstate="Runnable" testcasecount="12" result="Passed" start-time="2026-12-31 11:05:31Z" end-time="2026-12-31 11:05:31Z" duration="0.131066" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <test-suite type="TestSuite" id="1015" name="Game2" fullname="Game2" runstate="Runnable" testcasecount="12" result="Passed" start-time="2026-12-31 11:21:27Z" end-time="2026-12-31 11:21:27Z" duration="0.108603" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
         <properties />
-        <test-suite type="TestSuite" id="1016" name="Tests" fullname="Game2.Tests" runstate="Runnable" testcasecount="12" result="Passed" start-time="2026-12-31 11:05:31Z" end-time="2026-12-31 11:05:31Z" duration="0.130411" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <test-suite type="TestSuite" id="1016" name="Tests" fullname="Game2.Tests" runstate="Runnable" testcasecount="12" result="Passed" start-time="2026-12-31 11:21:27Z" end-time="2026-12-31 11:21:27Z" duration="0.107935" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
           <properties />
-          <test-suite type="TestFixture" id="1001" name="Game2CoreTests" fullname="Game2.Tests.Game2CoreTests" classname="Game2.Tests.Game2CoreTests" runstate="Runnable" testcasecount="12" result="Passed" start-time="2026-12-31 11:05:31Z" end-time="2026-12-31 11:05:31Z" duration="0.127424" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <test-suite type="TestFixture" id="1001" name="Game2CoreTests" fullname="Game2.Tests.Game2CoreTests" classname="Game2.Tests.Game2CoreTests" runstate="Runnable" testcasecount="12" result="Passed" start-time="2026-12-31 11:21:27Z" end-time="2026-12-31 11:21:27Z" duration="0.105326" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
             <properties />
-            <test-case id="1010" name="BossWeakpoint_ThreeGreatHits_TriggerStun" fullname="Game2.Tests.Game2CoreTests.BossWeakpoint_ThreeGreatHits_TriggerStun" methodname="BossWeakpoint_ThreeGreatHits_TriggerStun" classname="Game2.Tests.Game2CoreTests" runstate="Runnable" seed="1574323989" result="Passed" start-time="2026-12-31 11:05:31Z" end-time="2026-12-31 11:05:31Z" duration="0.034956" asserts="0">
+            <test-case id="1010" name="BossWeakpoint_ThreeGreatHits_TriggerStun" fullname="Game2.Tests.Game2CoreTests.BossWeakpoint_ThreeGreatHits_TriggerStun" methodname="BossWeakpoint_ThreeGreatHits_TriggerStun" classname="Game2.Tests.Game2CoreTests" runstate="Runnable" seed="880442243" result="Passed" start-time="2026-12-31 11:21:27Z" end-time="2026-12-31 11:21:27Z" duration="0.030205" asserts="0">
               <properties>
                 <property name="retryIteration" value="0" />
                 <property name="repeatIteration" value="0" />
               </properties>
             </test-case>
-            <test-case id="1006" name="Chain_Milestones_Expire_And_Milestone10_DoesNotSpeedUpCycle" fullname="Game2.Tests.Game2CoreTests.Chain_Milestones_Expire_And_Milestone10_DoesNotSpeedUpCycle" methodname="Chain_Milestones_Expire_And_Milestone10_DoesNotSpeedUpCycle" classname="Game2.Tests.Game2CoreTests" runstate="Runnable" seed="1450039472" result="Passed" start-time="2026-12-31 11:05:31Z" end-time="2026-12-31 11:05:31Z" duration="0.003721" asserts="0">
+            <test-case id="1006" name="Chain_Milestones_Expire_And_Milestone10_DoesNotSpeedUpCycle" fullname="Game2.Tests.Game2CoreTests.Chain_Milestones_Expire_And_Milestone10_DoesNotSpeedUpCycle" methodname="Chain_Milestones_Expire_And_Milestone10_DoesNotSpeedUpCycle" classname="Game2.Tests.Game2CoreTests" runstate="Runnable" seed="1247958124" result="Passed" start-time="2026-12-31 11:21:27Z" end-time="2026-12-31 11:21:27Z" duration="0.003187" asserts="0">
               <properties>
                 <property name="retryIteration" value="0" />
                 <property name="repeatIteration" value="0" />
               </properties>
             </test-case>
-            <test-case id="1004" name="Chain_Miss_SubtractsThree_NotThirtyPercent" fullname="Game2.Tests.Game2CoreTests.Chain_Miss_SubtractsThree_NotThirtyPercent" methodname="Chain_Miss_SubtractsThree_NotThirtyPercent" classname="Game2.Tests.Game2CoreTests" runstate="Runnable" seed="74471378" result="Passed" start-time="2026-12-31 11:05:31Z" end-time="2026-12-31 11:05:31Z" duration="0.001281" asserts="0">
+            <test-case id="1004" name="Chain_Miss_SubtractsThree_NotThirtyPercent" fullname="Game2.Tests.Game2CoreTests.Chain_Miss_SubtractsThree_NotThirtyPercent" methodname="Chain_Miss_SubtractsThree_NotThirtyPercent" classname="Game2.Tests.Game2CoreTests" runstate="Runnable" seed="1683619221" result="Passed" start-time="2026-12-31 11:21:27Z" end-time="2026-12-31 11:21:27Z" duration="0.001268" asserts="0">
               <properties>
                 <property name="retryIteration" value="0" />
                 <property name="repeatIteration" value="0" />
               </properties>
             </test-case>
-            <test-case id="1005" name="Chain_ThreeConsecutiveMisses_DemotesTier_WithoutWipingChain" fullname="Game2.Tests.Game2CoreTests.Chain_ThreeConsecutiveMisses_DemotesTier_WithoutWipingChain" methodname="Chain_ThreeConsecutiveMisses_DemotesTier_WithoutWipingChain" classname="Game2.Tests.Game2CoreTests" runstate="Runnable" seed="1488861971" result="Passed" start-time="2026-12-31 11:05:31Z" end-time="2026-12-31 11:05:31Z" duration="0.000495" asserts="0">
+            <test-case id="1005" name="Chain_ThreeConsecutiveMisses_DemotesTier_WithoutWipingChain" fullname="Game2.Tests.Game2CoreTests.Chain_ThreeConsecutiveMisses_DemotesTier_WithoutWipingChain" methodname="Chain_ThreeConsecutiveMisses_DemotesTier_WithoutWipingChain" classname="Game2.Tests.Game2CoreTests" runstate="Runnable" seed="598358013" result="Passed" start-time="2026-12-31 11:21:27Z" end-time="2026-12-31 11:21:27Z" duration="0.000413" asserts="0">
               <properties>
                 <property name="retryIteration" value="0" />
                 <property name="repeatIteration" value="0" />
               </properties>
             </test-case>
-            <test-case id="1007" name="Chain_Ultimate_ConsumesFifty_OrBlockedIfLower" fullname="Game2.Tests.Game2CoreTests.Chain_Ultimate_ConsumesFifty_OrBlockedIfLower" methodname="Chain_Ultimate_ConsumesFifty_OrBlockedIfLower" classname="Game2.Tests.Game2CoreTests" runstate="Runnable" seed="482991550" result="Passed" start-time="2026-12-31 11:05:31Z" end-time="2026-12-31 11:05:31Z" duration="0.000489" asserts="0">
+            <test-case id="1007" name="Chain_Ultimate_ConsumesFifty_OrBlockedIfLower" fullname="Game2.Tests.Game2CoreTests.Chain_Ultimate_ConsumesFifty_OrBlockedIfLower" methodname="Chain_Ultimate_ConsumesFifty_OrBlockedIfLower" classname="Game2.Tests.Game2CoreTests" runstate="Runnable" seed="1685487121" result="Passed" start-time="2026-12-31 11:21:27Z" end-time="2026-12-31 11:21:27Z" duration="0.000323" asserts="0">
               <properties>
                 <property name="retryIteration" value="0" />
                 <property name="repeatIteration" value="0" />
               </properties>
             </test-case>
-            <test-case id="1009" name="ExplosiveEnemy_OnlyGreatKillTriggersChainExplosion" fullname="Game2.Tests.Game2CoreTests.ExplosiveEnemy_OnlyGreatKillTriggersChainExplosion" methodname="ExplosiveEnemy_OnlyGreatKillTriggersChainExplosion" classname="Game2.Tests.Game2CoreTests" runstate="Runnable" seed="455136008" result="Passed" start-time="2026-12-31 11:05:31Z" end-time="2026-12-31 11:05:31Z" duration="0.006834" asserts="0">
+            <test-case id="1009" name="ExplosiveEnemy_OnlyGreatKillTriggersChainExplosion" fullname="Game2.Tests.Game2CoreTests.ExplosiveEnemy_OnlyGreatKillTriggersChainExplosion" methodname="ExplosiveEnemy_OnlyGreatKillTriggersChainExplosion" classname="Game2.Tests.Game2CoreTests" runstate="Runnable" seed="885405904" result="Passed" start-time="2026-12-31 11:21:27Z" end-time="2026-12-31 11:21:27Z" duration="0.004583" asserts="0">
               <properties>
                 <property name="retryIteration" value="0" />
                 <property name="repeatIteration" value="0" />
               </properties>
             </test-case>
-            <test-case id="1011" name="Gold_BuyTower_ExactChecks" fullname="Game2.Tests.Game2CoreTests.Gold_BuyTower_ExactChecks" methodname="Gold_BuyTower_ExactChecks" classname="Game2.Tests.Game2CoreTests" runstate="Runnable" seed="1389016156" result="Passed" start-time="2026-12-31 11:05:31Z" end-time="2026-12-31 11:05:31Z" duration="0.000648" asserts="0">
+            <test-case id="1011" name="Gold_BuyTower_ExactChecks" fullname="Game2.Tests.Game2CoreTests.Gold_BuyTower_ExactChecks" methodname="Gold_BuyTower_ExactChecks" classname="Game2.Tests.Game2CoreTests" runstate="Runnable" seed="1755065730" result="Passed" start-time="2026-12-31 11:21:27Z" end-time="2026-12-31 11:21:27Z" duration="0.000389" asserts="0">
               <properties>
                 <property name="retryIteration" value="0" />
                 <property name="repeatIteration" value="0" />
               </properties>
             </test-case>
-            <test-case id="1003" name="RhythmJudge_AntiSpam_OneShotPerCycle" fullname="Game2.Tests.Game2CoreTests.RhythmJudge_AntiSpam_OneShotPerCycle" methodname="RhythmJudge_AntiSpam_OneShotPerCycle" classname="Game2.Tests.Game2CoreTests" runstate="Runnable" seed="1805720395" result="Passed" start-time="2026-12-31 11:05:31Z" end-time="2026-12-31 11:05:31Z" duration="0.001510" asserts="0">
+            <test-case id="1003" name="RhythmJudge_AntiSpam_OneShotPerCycle" fullname="Game2.Tests.Game2CoreTests.RhythmJudge_AntiSpam_OneShotPerCycle" methodname="RhythmJudge_AntiSpam_OneShotPerCycle" classname="Game2.Tests.Game2CoreTests" runstate="Runnable" seed="1323095978" result="Passed" start-time="2026-12-31 11:21:27Z" end-time="2026-12-31 11:21:27Z" duration="0.000877" asserts="0">
               <properties>
                 <property name="retryIteration" value="0" />
                 <property name="repeatIteration" value="0" />
               </properties>
             </test-case>
-            <test-case id="1002" name="RhythmJudge_Grades_Exact_Milliseconds" fullname="Game2.Tests.Game2CoreTests.RhythmJudge_Grades_Exact_Milliseconds" methodname="RhythmJudge_Grades_Exact_Milliseconds" classname="Game2.Tests.Game2CoreTests" runstate="Runnable" seed="1629921069" result="Passed" start-time="2026-12-31 11:05:31Z" end-time="2026-12-31 11:05:31Z" duration="0.000577" asserts="0">
+            <test-case id="1002" name="RhythmJudge_Grades_Exact_Milliseconds" fullname="Game2.Tests.Game2CoreTests.RhythmJudge_Grades_Exact_Milliseconds" methodname="RhythmJudge_Grades_Exact_Milliseconds" classname="Game2.Tests.Game2CoreTests" runstate="Runnable" seed="492481942" result="Passed" start-time="2026-12-31 11:21:27Z" end-time="2026-12-31 11:21:27Z" duration="0.000379" asserts="0">
               <properties>
                 <property name="retryIteration" value="0" />
                 <property name="repeatIteration" value="0" />
               </properties>
             </test-case>
-            <test-case id="1013" name="SaveService_RoundTrip_And_CorruptRecovery" fullname="Game2.Tests.Game2CoreTests.SaveService_RoundTrip_And_CorruptRecovery" methodname="SaveService_RoundTrip_And_CorruptRecovery" classname="Game2.Tests.Game2CoreTests" runstate="Runnable" seed="1094996776" result="Passed" start-time="2026-12-31 11:05:31Z" end-time="2026-12-31 11:05:31Z" duration="0.037535" asserts="0">
+            <test-case id="1013" name="SaveService_RoundTrip_And_CorruptRecovery" fullname="Game2.Tests.Game2CoreTests.SaveService_RoundTrip_And_CorruptRecovery" methodname="SaveService_RoundTrip_And_CorruptRecovery" classname="Game2.Tests.Game2CoreTests" runstate="Runnable" seed="974040747" result="Passed" start-time="2026-12-31 11:21:27Z" end-time="2026-12-31 11:21:27Z" duration="0.028879" asserts="0">
               <properties>
                 <property name="retryIteration" value="0" />
                 <property name="repeatIteration" value="0" />
               </properties>
             </test-case>
-            <test-case id="1008" name="ShieldEnemy_OnlyGreatBreaksShield" fullname="Game2.Tests.Game2CoreTests.ShieldEnemy_OnlyGreatBreaksShield" methodname="ShieldEnemy_OnlyGreatBreaksShield" classname="Game2.Tests.Game2CoreTests" runstate="Runnable" seed="103244233" result="Passed" start-time="2026-12-31 11:05:31Z" end-time="2026-12-31 11:05:31Z" duration="0.001777" asserts="0">
+            <test-case id="1008" name="ShieldEnemy_OnlyGreatBreaksShield" fullname="Game2.Tests.Game2CoreTests.ShieldEnemy_OnlyGreatBreaksShield" methodname="ShieldEnemy_OnlyGreatBreaksShield" classname="Game2.Tests.Game2CoreTests" runstate="Runnable" seed="880440175" result="Passed" start-time="2026-12-31 11:21:27Z" end-time="2026-12-31 11:21:27Z" duration="0.001549" asserts="0">
               <properties>
                 <property name="retryIteration" value="0" />
                 <property name="repeatIteration" value="0" />
               </properties>
             </test-case>
-            <test-case id="1012" name="WinLoss_Conditions" fullname="Game2.Tests.Game2CoreTests.WinLoss_Conditions" methodname="WinLoss_Conditions" classname="Game2.Tests.Game2CoreTests" runstate="Runnable" seed="1698549362" result="Passed" start-time="2026-12-31 11:05:31Z" end-time="2026-12-31 11:05:31Z" duration="0.000810" asserts="0">
+            <test-case id="1012" name="WinLoss_Conditions" fullname="Game2.Tests.Game2CoreTests.WinLoss_Conditions" methodname="WinLoss_Conditions" classname="Game2.Tests.Game2CoreTests" runstate="Runnable" seed="806132246" result="Passed" start-time="2026-12-31 11:21:27Z" end-time="2026-12-31 11:21:27Z" duration="0.000488" asserts="0">
               <properties>
                 <property name="retryIteration" value="0" />
                 <property name="repeatIteration" value="0" />

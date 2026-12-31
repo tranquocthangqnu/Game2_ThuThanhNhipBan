@@ -295,7 +295,7 @@ namespace Game2.Gameplay
             if (GM.CurrentState == GameScreenState.Upgrade)
             {
                 _upgradeCountdownText.text = $"Tự động bắt đầu sau: {Mathf.Max(0, Mathf.CeilToInt(GM.UpgradeCountdown)):00}s";
-                _upgradeGoldText.text = $"Vàng trận: {GM.BattleGold}";
+                _upgradeGoldText.text = $"Vàng trận: {GM.BattleGold}   •   Máu thành: {Mathf.CeilToInt(GM.WallHp)}/{Mathf.CeilToInt(GM.WallMaxHp)}";
                 for (int i = 0; i < 3 && i < _currentOffered.Count; i++)
                 {
                     var card = _currentOffered[i];
@@ -549,20 +549,21 @@ namespace Game2.Gameplay
                 }
             }
 
-            // Stage medallions (NO empty flat squares!)
+            // Stage medallions (clean glossy circular medallions — NO pause || bars behind numbers!)
+            var lockedMedSprite = CreateMedallionSprite(new Color(0.26f, 0.34f, 0.48f, 0.96f), new Color(0.76f, 0.72f, 0.58f, 0.95f));
             for (int i = 0; i < 10; i++)
             {
                 bool unlocked = i == 0;
                 bool isBoss = i == 9;
                 Vector2 pos = nodes[i];
-                float rx = isBoss ? 0.095f : 0.072f;
-                float ry = isBoss ? 0.056f : 0.044f;
+                float rx = isBoss ? 0.095f : 0.068f;
+                float ry = isBoss ? 0.056f : 0.042f;
 
-                var medSprite = Catalog.Get(isBoss ? "ui_btn_ultimate" : (unlocked ? "ui_btn_rhythm" : "ui_btn_pause"));
+                var medSprite = isBoss ? Catalog.Get("ui_btn_ultimate") : (unlocked ? Catalog.Get("ui_btn_rhythm") : lockedMedSprite);
                 var img = CreateSpriteImage(p, $"Stage_{i + 1}", medSprite,
                     new Vector2(pos.x - rx, pos.y - ry),
                     new Vector2(pos.x + rx, pos.y + ry), true);
-                img.color = unlocked ? new Color(1f, 0.92f, 0.55f) : (isBoss ? new Color(1f, 0.45f, 0.45f) : new Color(0.52f, 0.58f, 0.68f, 0.92f));
+                img.color = unlocked ? new Color(1f, 0.92f, 0.55f) : (isBoss ? new Color(1f, 0.45f, 0.45f) : Color.white);
 
                 var btn = img.gameObject.AddComponent<Button>();
                 btn.targetGraphic = img;
@@ -714,8 +715,8 @@ namespace Game2.Gameplay
             var p = CreateBox(_safeRoot, "SettingsScreen", Vector2.zero, Vector2.one, new Color(0.02f, 0.06f, 0.14f, 0.88f));
             _settingsPanel = p.gameObject;
 
-            var card = CreateBox(p, "Card", new Vector2(0.10f, 0.20f), new Vector2(0.90f, 0.80f), new Color(0.09f, 0.20f, 0.34f, 0.98f));
-            CreateText(card, "Title", "CÀI ĐẶT", 40, Color.white, TextAlignmentOptions.Center, new Vector2(0.1f, 0.84f), new Vector2(0.9f, 0.96f));
+            var card = CreateStyledPanel(p, "Card", new Vector2(0.10f, 0.20f), new Vector2(0.90f, 0.80f), new Color(0.07f, 0.16f, 0.30f, 0.98f), new Color(0.95f, 0.78f, 0.28f, 1f));
+            CreatePillLabel(card, "Title", "CÀI ĐẶT", 38, new Color(1f, 0.92f, 0.45f), new Vector2(0.18f, 0.84f), new Vector2(0.82f, 0.96f));
 
             _musicToggle = CreateToggleRow(card, "Nhạc nền", 0.70f, val => { GM.Save.music = val; GM.ApplySettingsToRuntime(); });
             _sfxToggle = CreateToggleRow(card, "Hiệu ứng âm", 0.58f, val => { GM.Save.sfx = val; GM.ApplySettingsToRuntime(); });
@@ -761,8 +762,9 @@ namespace Game2.Gameplay
             var p = CreateBox(_safeRoot, "ResultScreen", Vector2.zero, Vector2.one, new Color(0.02f, 0.05f, 0.12f, 0.88f));
             _resultPanel = p.gameObject;
 
-            var card = CreateStyledPanel(p, "Card", new Vector2(0.08f, 0.20f), new Vector2(0.92f, 0.80f), new Color(0.08f, 0.18f, 0.32f, 0.97f), new Color(0.95f, 0.78f, 0.28f, 0.95f));
-            _resultTitle = CreateText(card, "Title", "CHIẾN THẮNG!", 52, Color.yellow, TextAlignmentOptions.Center, new Vector2(0.05f, 0.82f), new Vector2(0.95f, 0.95f));
+            var card = CreateStyledPanel(p, "Card", new Vector2(0.08f, 0.20f), new Vector2(0.92f, 0.80f), new Color(0.07f, 0.16f, 0.30f, 0.98f), new Color(0.95f, 0.78f, 0.28f, 0.98f));
+            var titlePill = CreateStyledPanel(card, "TitlePill", new Vector2(0.12f, 0.82f), new Vector2(0.88f, 0.95f), new Color(0.04f, 0.10f, 0.20f, 0.90f), new Color(0.95f, 0.78f, 0.28f, 0.90f));
+            _resultTitle = CreateText(titlePill, "Title", "CHIẾN THẮNG!", 46, Color.yellow, TextAlignmentOptions.Center, Vector2.zero, Vector2.one);
 
             var starsRow = CreateTransparentRoot(card, "StarsRow");
             SetAnchors(starsRow, new Vector2(0.20f, 0.65f), new Vector2(0.80f, 0.80f));
@@ -869,12 +871,39 @@ namespace Game2.Gameplay
 
         private static Button CreateColoredButton(Transform parent, string name, Color color, Vector2 min, Vector2 max, Action onClick, out TMP_Text label, string text)
         {
-            var box = CreateStyledPanel(parent, name, min, max, color, Color.Lerp(color, Color.white, 0.45f));
+            var box = CreateStyledPanel(parent, name, min, max, color, new Color(0.96f, 0.82f, 0.36f, 0.95f));
             var btn = box.gameObject.AddComponent<Button>();
             btn.targetGraphic = box.GetComponent<Image>();
             if (onClick != null) btn.onClick.AddListener(() => onClick());
             label = CreateText(box, "Label", text, 24, Color.white, TextAlignmentOptions.Center, new Vector2(0.06f, 0.06f), new Vector2(0.94f, 0.94f));
             return btn;
+        }
+
+        private static Sprite CreateMedallionSprite(Color fill, Color border)
+        {
+            const int s = 64;
+            float c = (s - 1) * 0.5f;
+            float r = s * 0.48f;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
+            for (int y = 0; y < s; y++)
+            {
+                for (int x = 0; x < s; x++)
+                {
+                    float d = Vector2.Distance(new Vector2(x, y), new Vector2(c, c));
+                    if (d > r) { tex.SetPixel(x, y, Color.clear); continue; }
+                    if (d > r - 2.6f) tex.SetPixel(x, y, new Color(0.06f, 0.08f, 0.12f, 1f));
+                    else if (d > r - 6.0f) tex.SetPixel(x, y, border);
+                    else
+                    {
+                        float yn = y / (float)(s - 1);
+                        float grad = Mathf.Lerp(0.75f, 1.18f, yn);
+                        float gloss = yn > 0.62f ? (yn - 0.62f) * 0.35f : 0f;
+                        tex.SetPixel(x, y, new Color(Mathf.Clamp01(fill.r * grad + gloss), Mathf.Clamp01(fill.g * grad + gloss), Mathf.Clamp01(fill.b * grad + gloss), fill.a));
+                    }
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
         }
 
         private static RectTransform CreateStyledPanel(Transform parent, string name, Vector2 min, Vector2 max, Color fill, Color border)

@@ -139,9 +139,16 @@ namespace Game2.Gameplay
             // Tall aspect check: 9:20 Battle (verify NO clipped towers!)
             CaptureCameraToPng(Path.Combine(_evidenceDir, "18_Aspect_9_20.png"), 720, 1600);
 
-            // 6. Good shot + live rhythm (13s)
-            yield return AutoShootLoop(gm, 5.0f, RhythmGrade.Good, captureAt: 0.16f, shotName: "06_Good.png");
-            yield return AutoShootLoop(gm, 8.0f, RhythmGrade.Great, captureAt: -1f, shotName: null);
+            // 6. Good shot + 6b. MISS shot + live rhythm (13s)
+            yield return AutoShootLoop(gm, 4.5f, RhythmGrade.Good, captureAt: 0.16f, shotName: "06_Good.png");
+            gm.Chain.SetChainForTest(12);
+            if (gm.Battlefield.ActiveEnemyCount == 0)
+                gm.Battlefield.SpawnEnemy(gm.Config.GetEnemy(EnemyKind.Normal), 0f, -2.5f);
+            gm.ForceHeroShotForCapture(RhythmGrade.Miss);
+            yield return WaitFrames(2);
+            CaptureCameraToPng(Path.Combine(_evidenceDir, "06b_Miss.png"), 720, 1280);
+            yield return WaitSeconds(1.0f);
+            yield return AutoShootLoop(gm, 7.5f, RhythmGrade.Great, captureAt: -1f, shotName: null);
 
             // 7. Great chain 25 + Miss + recovery (13s)
             gm.Chain.SetChainForTest(25);

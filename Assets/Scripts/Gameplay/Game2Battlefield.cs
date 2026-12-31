@@ -92,7 +92,9 @@ namespace Game2.Gameplay
 
         public void TriggerWallDangerFlash(float duration = 0.28f)
         {
-            _wallDangerTimer = Mathf.Max(_wallDangerTimer, duration);
+            // Keep screen/wall clean without red horizontal rectangle obscuring climbing enemies.
+            _wallDangerTimer = 0f;
+            if (_wallDangerSr != null) _wallDangerSr.color = new Color(1f, 0.16f, 0.12f, 0f);
         }
 
         private void BuildEnvironment()
@@ -241,12 +243,12 @@ namespace Game2.Gameplay
 
                 var warnBgGo = new GameObject("ClimbWarningBg");
                 warnBgGo.transform.SetParent(go.transform, false);
-                warnBgGo.transform.localPosition = new Vector3(0.48f, 1.52f, 0f);
-                warnBgGo.transform.localScale = Vector3.one * 0.56f;
+                warnBgGo.transform.localPosition = new Vector3(0f, 1.85f, 0f);
+                warnBgGo.transform.localScale = Vector3.one * 0.68f;
                 var warnBg = warnBgGo.AddComponent<SpriteRenderer>();
                 warnBg.sprite = _circleSprite;
-                warnBg.color = new Color(0.92f, 0.12f, 0.12f, 0.96f);
-                warnBg.sortingOrder = 25;
+                warnBg.color = new Color(0.95f, 0.12f, 0.12f, 0.98f);
+                warnBg.sortingOrder = 26;
                 warnBgGo.SetActive(false);
 
                 var warnGo = new GameObject("ClimbWarning");
@@ -255,11 +257,13 @@ namespace Game2.Gameplay
                 var warnTmp = warnGo.AddComponent<TMPro.TextMeshPro>();
                 VietnameseFontHelper.ApplyTo(warnTmp);
                 warnTmp.text = "!";
-                warnTmp.fontSize = 6.8f;
+                warnTmp.fontSize = 7.4f;
                 warnTmp.fontStyle = TMPro.FontStyles.Bold;
-                warnTmp.color = new Color(1f, 0.95f, 0.4f, 1f);
+                warnTmp.color = new Color(1f, 0.96f, 0.33f, 1f);
+                warnTmp.outlineWidth = 0.22f;
+                warnTmp.outlineColor = Color.black;
                 warnTmp.alignment = TMPro.TextAlignmentOptions.Center;
-                warnTmp.sortingOrder = 26;
+                warnTmp.sortingOrder = 27;
                 warnTmp.rectTransform.sizeDelta = new Vector2(1.0f, 1.0f);
 
                 var hpRoot = new GameObject("HpBar").transform;
@@ -325,10 +329,12 @@ namespace Game2.Gameplay
                 go.SetActive(false);
                 var tmp = go.AddComponent<TMPro.TextMeshPro>();
                 VietnameseFontHelper.ApplyTo(tmp);
-                tmp.fontSize = 4.6f;
+                tmp.fontSize = 5.4f;
                 tmp.alignment = TMPro.TextAlignmentOptions.Center;
                 tmp.fontStyle = TMPro.FontStyles.Bold;
-                tmp.sortingOrder = 50;
+                tmp.outlineWidth = 0.25f;
+                tmp.outlineColor = Color.black;
+                tmp.sortingOrder = 55;
                 tmp.rectTransform.sizeDelta = new Vector2(3f, 1f);
                 _popupPool.Add(new DamagePopup { Go = go, Tmp = tmp });
             }
@@ -470,10 +476,29 @@ namespace Game2.Gameplay
             string key = grade == RhythmGrade.Great ? "fx_great" : (grade == RhythmGrade.Good ? "fx_good" : "fx_miss");
             _judgmentPopupSr.sprite = Catalog.Get(key);
             _judgmentPopupSr.enabled = _judgmentPopupSr.sprite != null;
-            _judgmentPopupSr.transform.localScale = Vector3.one * (grade == RhythmGrade.Great ? 0.36f : 0.30f);
-            _judgmentPopupSr.transform.position = new Vector3(Mathf.Clamp(_lastRingPos.x, -2.8f, 2.8f), Mathf.Clamp(_lastRingPos.y + 0.95f, -5.2f, 5.4f), 0f);
+            _judgmentPopupSr.transform.localScale = Vector3.one * (grade == RhythmGrade.Great ? 0.48f : 0.42f);
+            _judgmentPopupSr.transform.position = new Vector3(Mathf.Clamp(_lastRingPos.x, -2.6f, 2.6f), Mathf.Clamp(_lastRingPos.y + 1.05f, -5.0f, 5.4f), 0f);
             _judgmentPopupSr.color = Color.white;
-            _judgmentPopupTimer = 0.42f;
+            _judgmentPopupTimer = 0.50f;
+        }
+
+        public void ShowCalloutText(Vector3 pos, string text, Color color)
+        {
+            for (int i = 0; i < _popupPool.Count; i++)
+            {
+                var p = _popupPool[i];
+                if (p.Active) continue;
+                p.Active = true;
+                p.Age = 0f;
+                p.Duration = 0.72f;
+                p.AccumulatedDamage = 0;
+                p.Anchor = null;
+                p.Tmp.text = text;
+                p.Tmp.color = color;
+                p.Go.transform.position = pos + new Vector3(0f, 1.35f, 0f);
+                p.Go.SetActive(true);
+                return;
+            }
         }
 
         public void SpawnProjectile(Vector3 start, EnemyUnit target, bool fromHero, bool isCannon, bool pierce, float speed, float damage, float blastRadius, float knockback, RhythmGrade grade)
@@ -634,17 +659,17 @@ namespace Game2.Gameplay
                 if (_judgmentPopupTimer <= 0f) _judgmentPopupSr.enabled = false;
             }
 
-            // Target rhythm ring contracts cleanly without obscuring enemy
+            // Target rhythm ring contracts cleanly with high contrast
             if (target != null && target.Active)
             {
                 _rhythmTargetRing.enabled = true;
                 _lastRingPos = target.Go.transform.position + Vector3.up * 0.55f;
                 _rhythmTargetRing.transform.position = _lastRingPos;
-                float ringScale = Mathf.Lerp(0.62f, 0.28f, beatProgress01);
+                float ringScale = Mathf.Lerp(0.66f, 0.30f, beatProgress01);
                 _rhythmTargetRing.transform.localScale = Vector3.one * ringScale;
                 _rhythmTargetRing.color = beatProgress01 > 0.84f || beatProgress01 < 0.12f
-                    ? new Color(1f, 0.88f, 0.2f, 0.72f)
-                    : new Color(0.35f, 0.95f, 1f, 0.48f);
+                    ? new Color(1f, 0.92f, 0.25f, 0.92f)
+                    : new Color(0.32f, 0.96f, 1f, 0.72f);
             }
             else
             {
@@ -744,10 +769,10 @@ namespace Game2.Gameplay
                 e.ClimbWarningBg.gameObject.SetActive(showWarn);
                 if (showWarn)
                 {
-                    float wp = 0.78f + 0.22f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 8f));
+                    float wp = 0.86f + 0.14f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 8f));
                     e.ClimbWarningBg.color = new Color(0.95f, 0.12f, 0.12f, wp);
-                    e.ClimbWarningBg.sortingOrder = order + 4;
-                    if (e.ClimbWarning != null) e.ClimbWarning.sortingOrder = order + 5;
+                    e.ClimbWarningBg.sortingOrder = order + 6;
+                    if (e.ClimbWarning != null) e.ClimbWarning.sortingOrder = order + 7;
                 }
             }
 

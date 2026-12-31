@@ -636,7 +636,8 @@ namespace Game2.Gameplay
             if (res.BrokeShield)
             {
                 Audio.Play(SfxKind.ShieldBreak);
-                Battlefield.SpawnFx("fx_shield_break", e.Go.transform.position + Vector3.up * 0.65f, 0.42f, 0.4f, 0.95f, Color.white);
+                Battlefield.SpawnFx("fx_shield_break", e.Go.transform.position + Vector3.up * 0.65f, 0.48f, 0.45f, 1.05f, Color.white);
+                Battlefield.ShowCalloutText(e.Go.transform.position, "VỠ KHIÊN!", new Color(0.4f, 0.95f, 1f));
                 Battlefield.ShakeScreen(0.14f);
             }
 
@@ -673,8 +674,11 @@ namespace Game2.Gameplay
                 if (explode)
                 {
                     Audio.Play(SfxKind.Explosion);
-                    Battlefield.SpawnFx("fx_explosion", pos, 0.45f, 0.4f, 1.1f, Color.white);
-                    Battlefield.ShakeScreen(0.18f);
+                    // Multi-layer chain explosion: bright core + shockwave ring + debris sparks
+                    Battlefield.SpawnFx("fx_explosion", pos, 0.48f, 0.42f, 1.25f, new Color(1f, 0.95f, 0.75f));
+                    Battlefield.SpawnFx("fx_explosion", pos, 0.56f, 0.65f, 1.65f, new Color(1f, 0.55f, 0.18f, 0.85f));
+                    Battlefield.SpawnFx("fx_wall_spark", pos, 0.40f, 0.55f, 1.35f, new Color(1f, 0.88f, 0.35f));
+                    Battlefield.ShakeScreen(0.20f);
                     var active = Battlefield.GetActiveEnemies();
                     for (int i = 0; i < active.Count; i++)
                     {
