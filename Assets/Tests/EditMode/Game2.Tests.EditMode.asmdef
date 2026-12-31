@@ -4,7 +4,10 @@
   "references": [
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner",
-    "Game2.Core"
+    "Game2.Core",
+    "Game2.Gameplay",
+    "Unity.TextMeshPro",
+    "UnityEngine.UI"
   ],
   "includePlatforms": [
     "Editor"

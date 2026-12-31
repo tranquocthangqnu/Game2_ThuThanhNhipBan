@@ -1,6 +1,11 @@
 using System.IO;
+using System.Reflection;
 using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.UI;
+using TMPro;
 using Game2.Core;
+using Game2.Gameplay;
 
 namespace Game2.Tests
 {
@@ -394,6 +399,323 @@ namespace Game2.Tests
             Assert.IsFalse(farApart);
             Assert.AreEqual(0f, fx);
             Assert.AreEqual(0f, fy);
+        }
+
+        [Test]
+        public void SafeAreaMath_CutoutAndGestureBar_KeepsTopAndBottomUiInsideSafeRegion()
+        {
+            // POCO X7: 1220x2712, top cutout height 130px (y=2582..2712 in Unity bottom-left), bottom gesture bar 46px
+            const int w = 1220;
+            const int h = 2712;
+            var safe = new Rect(0f, 46f, w, h - 130f - 46f);
+            var cutouts = new[] { new Rect(577f, h - 130f, 66f, 130f) };
+
+            SafeAreaMath.ComputeNormalizedAnchors(w, h, safe, cutouts, false, out Vector2 aMin, out Vector2 aMax);
+            Assert.LessOrEqual(aMax.y, (h - 130f) / (float)h + 0.0005f, "Top anchor must clear 130px punch-hole cutout");
+            Assert.GreaterOrEqual(aMin.y, 46f / (float)h - 0.0005f, "Bottom anchor must clear 46px gesture bar");
+            Assert.GreaterOrEqual(aMin.x, 0f);
+            Assert.LessOrEqual(aMax.x, 1f);
+
+            // Cutout-only fallback (when OS reports full-screen safeArea)
+            SafeAreaMath.ComputeNormalizedAnchors(w, h, new Rect(0f, 0f, w, h), cutouts, false, out Vector2 cMin, out Vector2 cMax);
+            Assert.LessOrEqual(cMax.y, (h - 130f) / (float)h + 0.0005f, "Cutout fallback must still clamp top anchor below punch-hole");
+            Assert.GreaterOrEqual(cMin.y, 0.026f, "Tall portrait minimum bottom inset should apply");
+
+            // Check 9:16, 9:19.5, 9:20
+            SafeAreaMath.ComputeNormalizedAnchors(1080, 1920, new Rect(0, 0, 1080, 1920), null, false, out Vector2 min16, out Vector2 max16);
+            SafeAreaMath.ComputeNormalizedAnchors(1080, 2340, new Rect(0, 0, 1080, 2340), null, false, out Vector2 min195, out Vector2 max195);
+            SafeAreaMath.ComputeNormalizedAnchors(1080, 2400, new Rect(0, 0, 1080, 2400), null, false, out Vector2 min20, out Vector2 max20);
+            Assert.GreaterOrEqual(max16.y, 0.99f);
+            Assert.LessOrEqual(max195.y, 0.965f);
+            Assert.LessOrEqual(max20.y, 0.965f);
+            Assert.GreaterOrEqual(min195.y, 0.025f);
+            Assert.GreaterOrEqual(min20.y, 0.025f);
+            Assert.GreaterOrEqual(min16.y, 0.009f);
+        }
+
+        [Test]
+        public void WallDangerWarning_OnlyActiveBelowThreshold_AndResetsOnReplay()
+        {
+            const float maxHp = 5000f;
+            Assert.IsTrue(CombatRules.IsWallDangerActive(0f, maxHp));
+            Assert.IsTrue(CombatRules.IsWallDangerActive(1325f, maxHp));
+            Assert.IsTrue(CombatRules.IsWallDangerActive(1750f, maxHp)); // exact 35%
+            Assert.IsFalse(CombatRules.IsWallDangerActive(1751f, maxHp));
+            Assert.IsFalse(CombatRules.IsWallDangerActive(3275f, maxHp));
+            Assert.IsFalse(CombatRules.IsWallDangerActive(3500f, maxHp));
+            Assert.IsFalse(CombatRules.IsWallDangerActive(4925f, maxHp));
+            Assert.IsFalse(CombatRules.IsWallDangerActive(5000f, maxHp));
+
+            GameObject root = null;
+            GameObject canvasGo = null;
+            try
+            {
+                root = new GameObject("TestGM");
+                var gm = root.AddComponent<Game2GameManager>();
+                var bf = root.AddComponent<Game2Battlefield>();
+                var catalog = ScriptableObject.CreateInstance<Game2SpriteCatalog>();
+                gm.SpriteCatalog = catalog;
+                gm.Battlefield = bf;
+                InvokePrivate(gm, "LoadConfigAndSave");
+                SetPropertyBacking(gm, "Chain", new ChainSystem());
+                SetPropertyBacking(gm, "Rhythm", new RhythmJudge());
+
+                canvasGo = new GameObject("TestCanvas", typeof(Canvas));
+                var ui = canvasGo.AddComponent<Game2UIController>();
+                ui.GM = gm;
+                ui.Catalog = catalog;
+                ui.BuildUI();
+
+                var dangerBadge = FindChildRecursive(canvasGo.transform, "WallDangerBadge");
+                Assert.IsNotNull(dangerBadge);
+                var warnImg = FindChildRecursive(canvasGo.transform, "WarnBorder")?.GetComponent<Image>();
+                Assert.IsNotNull(warnImg);
+
+                // Simulate low HP in Battle -> banner ON
+                SetPropertyBacking(gm, "WallMaxHp", maxHp);
+                SetPropertyBacking(gm, "WallHp", 1325f);
+                SetPropertyBacking(gm, "CurrentState", GameScreenState.Battle);
+                InvokePrivate(ui, "OnStateChanged", GameScreenState.Battle);
+                Assert.IsTrue(dangerBadge.gameObject.activeSelf);
+                Assert.Greater(warnImg.color.a, 0f);
+
+                // Defeat -> Chơi lại (HP back to 3500 then 3275) -> banner OFF
+                SetPropertyBacking(gm, "CurrentState", GameScreenState.Defeat);
+                InvokePrivate(ui, "OnStateChanged", GameScreenState.Defeat);
+                SetPropertyBacking(gm, "WallHp", 3500f);
+                SetPropertyBacking(gm, "CurrentState", GameScreenState.Battle);
+                InvokePrivate(ui, "OnStateChanged", GameScreenState.Battle);
+                Assert.IsFalse(dangerBadge.gameObject.activeSelf);
+                Assert.AreEqual(0f, warnImg.color.a, 0.001f);
+
+                SetPropertyBacking(gm, "WallHp", 3275f);
+                ui.RefreshCurrentView();
+                Assert.IsFalse(dangerBadge.gameObject.activeSelf);
+
+                // Pause -> Chơi lại -> banner OFF
+                SetPropertyBacking(gm, "WallHp", 1000f);
+                ui.RefreshCurrentView();
+                Assert.IsTrue(dangerBadge.gameObject.activeSelf);
+                SetPropertyBacking(gm, "CurrentState", GameScreenState.Pause);
+                InvokePrivate(ui, "OnStateChanged", GameScreenState.Pause);
+                SetPropertyBacking(gm, "WallHp", 5000f);
+                SetPropertyBacking(gm, "CurrentState", GameScreenState.Battle);
+                InvokePrivate(ui, "OnStateChanged", GameScreenState.Battle);
+                Assert.IsFalse(dangerBadge.gameObject.activeSelf);
+                Assert.AreEqual(0f, warnImg.color.a, 0.001f);
+
+                Object.DestroyImmediate(catalog);
+            }
+            finally
+            {
+                if (canvasGo != null) Object.DestroyImmediate(canvasGo);
+                if (root != null) Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void ChapterMapButton_UnifiedHitbox_CoversIconAndLabelWithoutOverlappingPlay()
+        {
+            GameObject root = null;
+            GameObject canvasGo = null;
+            Game2SpriteCatalog catalog = null;
+            try
+            {
+                catalog = ScriptableObject.CreateInstance<Game2SpriteCatalog>();
+                root = new GameObject("TestGM");
+                var gm = root.AddComponent<Game2GameManager>();
+                gm.SpriteCatalog = catalog;
+                InvokePrivate(gm, "LoadConfigAndSave");
+
+                canvasGo = new GameObject("TestCanvas", typeof(Canvas));
+                var ui = canvasGo.AddComponent<Game2UIController>();
+                ui.GM = gm;
+                ui.Catalog = catalog;
+                ui.BuildUI();
+
+                var lobby = FindChildRecursive(canvasGo.transform, "LobbyScreen");
+                Assert.IsNotNull(lobby);
+                var btnChapter = lobby.Find("BtnChapter")?.GetComponent<RectTransform>();
+                var btnGift = lobby.Find("BtnGift")?.GetComponent<RectTransform>();
+                var btnPlay = lobby.Find("BtnPlay")?.GetComponent<RectTransform>();
+                Assert.IsNotNull(btnChapter);
+                Assert.IsNotNull(btnChapter.GetComponent<Button>());
+                Assert.IsNotNull(btnGift);
+                Assert.IsNotNull(btnPlay);
+
+                var icon = btnChapter.Find("ChapterIcon")?.GetComponent<Image>();
+                var lblBg = btnChapter.Find("LblChapter_Bg")?.GetComponent<Image>();
+                var lblTxt = lblBg != null ? lblBg.GetComponentInChildren<TMP_Text>() : null;
+                Assert.IsNotNull(icon, "ChapterIcon must be a child of BtnChapter");
+                Assert.IsNotNull(lblBg, "LblChapter_Bg must be a child of BtnChapter");
+                Assert.IsNotNull(lblTxt);
+                Assert.AreEqual("CHƯƠNG MAP", lblTxt.text);
+
+                // Children must NOT steal raycasts from the unified button.
+                Assert.IsFalse(icon.raycastTarget);
+                Assert.IsFalse(lblBg.raycastTarget);
+                Assert.IsFalse(lblTxt.raycastTarget);
+
+                // Confirm BtnChapter covers full label bottom (0.390) through icon top (0.548) and does not overlap BtnGift or BtnPlay
+                Assert.LessOrEqual(btnChapter.anchorMin.y, 0.391f);
+                Assert.GreaterOrEqual(btnChapter.anchorMax.y, 0.547f);
+                Assert.Greater(btnChapter.anchorMin.y, btnGift.anchorMax.y, "BtnChapter must not overlap BtnGift");
+                Assert.Greater(btnChapter.anchorMin.y, btnPlay.anchorMax.y, "BtnChapter must not overlap BtnPlay");
+            }
+            finally
+            {
+                if (canvasGo != null) Object.DestroyImmediate(canvasGo);
+                if (root != null) Object.DestroyImmediate(root);
+                if (catalog != null) Object.DestroyImmediate(catalog);
+            }
+        }
+
+        [Test]
+        public void Autoplay_DisabledByDefault_WhenNoFlagProvided()
+        {
+            Assert.IsFalse(AutoplayLaunchConfig.Disabled.Enabled);
+            Assert.IsFalse(AutoplayLaunchConfig.ParseFromFlags(false, "realistic", 123).Enabled);
+            var detected = Game2AutoplayDriver.DetectLaunchConfig();
+            Assert.IsFalse(detected.Enabled, "Autoplay must stay OFF by default in normal runs");
+        }
+
+        [Test]
+        public void Autoplay_MemoryOnlySaveIsolation_DoesNotOverwriteRealSaveFile()
+        {
+            string tmpDir = Path.Combine(Path.GetTempPath(), "game2_isolation_test");
+            Directory.CreateDirectory(tmpDir);
+            string realPath = Path.Combine(tmpDir, "real_save.json");
+            var realData = new GameSaveData { goldBlue = 777, diamond = 88, stage1Stars = 2, bestChain = 41 };
+            SaveService.Save(realData, realPath);
+            string originalContent = File.ReadAllText(realPath);
+
+            string defaultPath = SaveService.GetDefaultPath();
+            bool defaultExisted = File.Exists(defaultPath);
+            string defaultOriginal = defaultExisted ? File.ReadAllText(defaultPath) : null;
+
+            try
+            {
+                SaveService.EnableMemoryOnlyTestProfile(new GameSaveData { goldBlue = 1200, diamond = 120 });
+                Assert.IsTrue(SaveService.IsMemoryOnlyTestProfile);
+
+                var loaded = SaveService.Load();
+                loaded.goldBlue = 9999;
+                loaded.diamond = 555;
+                loaded.bestChain = 123;
+                SaveService.Save(loaded);
+
+                var reloaded = SaveService.Load();
+                Assert.AreEqual(9999, reloaded.goldBlue);
+                Assert.AreEqual(123, reloaded.bestChain);
+
+                // Disk save files must be untouched
+                Assert.AreEqual(originalContent, File.ReadAllText(realPath));
+                if (defaultExisted)
+                    Assert.AreEqual(defaultOriginal, File.ReadAllText(defaultPath));
+                else
+                    Assert.IsFalse(File.Exists(defaultPath), "Memory-only autoplay must not create default save file");
+            }
+            finally
+            {
+                SaveService.DisableMemoryOnlyTestProfile();
+                Assert.IsFalse(SaveService.IsMemoryOnlyTestProfile);
+                if (File.Exists(realPath)) File.Delete(realPath);
+            }
+        }
+
+        [Test]
+        public void Autoplay_SeededRealisticBot_IsDeterministic_AndMatchesGradeRates()
+        {
+            const int n = 500;
+            var botA = new AutoplayPolicy(AutoplayPolicy.DefaultSeed, "realistic");
+            var botB = new AutoplayPolicy(AutoplayPolicy.DefaultSeed, "realistic");
+
+            int great = 0, good = 0, miss = 0;
+            var judge = new RhythmJudge(cycleSeconds: 0.65f, greatWindowMs: 90f, goodWindowMs: 210f);
+            judge.Reset(0.0);
+
+            for (int i = 0; i < n; i++)
+            {
+                var gA = botA.SampleNextGrade(false);
+                var gB = botB.SampleNextGrade(false);
+                Assert.AreEqual(gA, gB, $"Seeded sequence diverged at cycle {i}");
+
+                double offA = botA.GetTapOffsetSeconds(gA);
+                double offB = botB.GetTapOffsetSeconds(gB);
+                Assert.AreEqual(offA, offB, 1e-9);
+
+                var judged = RhythmJudge.GradeFromDeltaMs((float)(offA * 1000.0));
+                Assert.AreEqual(gA, judged, $"Offset {offA * 1000.0:0.0}ms must grade as {gA}");
+
+                if (gA == RhythmGrade.Great) great++;
+                else if (gA == RhythmGrade.Good) good++;
+                else miss++;
+            }
+
+            float greatPct = 100f * great / n;
+            float goodPct = 100f * good / n;
+            float missPct = 100f * miss / n;
+            Assert.That(greatPct, Is.InRange(80f, 88f), $"Great%={greatPct:0.0}% outside 80-88%");
+            Assert.That(goodPct, Is.InRange(10f, 17f), $"Good%={goodPct:0.0}% outside 10-17%");
+            Assert.That(missPct, Is.InRange(2f, 4f), $"Miss%={missPct:0.0}% outside 2-4%");
+        }
+
+        [Test]
+        public void Autoplay_UpgradeSelection_NeverExceedsGold_AndPrioritizesMissingTower()
+        {
+            var cfg = GameConfigData.CreateDefault();
+            var purchases = new System.Collections.Generic.Dictionary<UpgradeCardId, int>();
+            var offers = UpgradeOfferRules.BuildThreeOffers(cfg, purchases, 1, TowerKind.MachineGun, 0, TowerKind.None, 5000f, 5000f, 0);
+
+            Assert.AreEqual(-1, AutoplayPolicy.SelectBestUpgradeIndex(offers, 0, 1f), "Cannot buy anything with 0 gold");
+
+            int pick260 = AutoplayPolicy.SelectBestUpgradeIndex(offers, 260, 1f);
+            Assert.GreaterOrEqual(pick260, 0);
+            Assert.AreEqual(TowerKind.Cannon, offers[pick260].TowerKind, "Should prioritize building missing Cannon tower");
+            Assert.LessOrEqual(offers[pick260].Cost, 260);
+
+            int pick240 = AutoplayPolicy.SelectBestUpgradeIndex(offers, 240, 1f);
+            Assert.GreaterOrEqual(pick240, 0);
+            Assert.AreEqual(BetweenWaveOfferKind.HeroCard, offers[pick240].Kind, "When Cannon is too expensive, should buy affordable HeroDamage");
+            Assert.LessOrEqual(offers[pick240].Cost, 240);
+
+            // Low HP repair priority
+            var lowHpOffers = UpgradeOfferRules.BuildThreeOffers(cfg, purchases, 1, TowerKind.MachineGun, 1, TowerKind.Cannon, 2000f, 5000f, 0);
+            int pickRepair = AutoplayPolicy.SelectBestUpgradeIndex(lowHpOffers, 500, 0.40f);
+            Assert.GreaterOrEqual(pickRepair, 0);
+            Assert.AreEqual(BetweenWaveOfferKind.WallRepair, lowHpOffers[pickRepair].Kind);
+
+            // Ultimate gating
+            Assert.IsFalse(AutoplayPolicy.ShouldCastUltimate(false, 10, true, 0.2f));
+            Assert.IsFalse(AutoplayPolicy.ShouldCastUltimate(true, 0, true, 0.2f));
+            Assert.IsFalse(AutoplayPolicy.ShouldCastUltimate(true, 3, false, 0.9f));
+            Assert.IsTrue(AutoplayPolicy.ShouldCastUltimate(true, 6, false, 0.9f));
+            Assert.IsTrue(AutoplayPolicy.ShouldCastUltimate(true, 2, true, 0.9f));
+        }
+
+        private static Transform FindChildRecursive(Transform root, string name)
+        {
+            if (root.name == name) return root;
+            for (int i = 0; i < root.childCount; i++)
+            {
+                var found = FindChildRecursive(root.GetChild(i), name);
+                if (found != null) return found;
+            }
+            return null;
+        }
+
+        private static void InvokePrivate(object target, string methodName, params object[] args)
+        {
+            var mi = target.GetType().GetMethod(methodName, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+            Assert.IsNotNull(mi, $"Method {methodName} not found on {target.GetType().Name}");
+            mi.Invoke(target, args);
+        }
+
+        private static void SetPropertyBacking(object target, string propName, object value)
+        {
+            var fi = target.GetType().GetField($"<{propName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.IsNotNull(fi, $"Backing field for {propName} not found on {target.GetType().Name}");
+            fi.SetValue(target, value);
         }
     }
 }

@@ -1,4 +1,5 @@
 using UnityEngine;
+using Game2.Core;
 
 namespace Game2.Gameplay
 {
@@ -12,7 +13,11 @@ namespace Game2.Gameplay
         private RectTransform _rt;
         private Rect _lastSafe;
         private Vector2Int _lastScreen;
+        private int _lastCutoutCount = -1;
         private bool _lastOverrideState;
+        private bool _hasAppliedOnce;
+        private Vector2 _appliedAnchorMin;
+        private Vector2 _appliedAnchorMax;
 
         public static void SetCaptureResolutionOverride(int w, int h)
         {
@@ -32,12 +37,33 @@ namespace Game2.Gameplay
             Apply();
         }
 
+        private void OnEnable()
+        {
+            Apply();
+        }
+
+        private void Start()
+        {
+            Apply();
+        }
+
+        private void OnRectTransformDimensionsChange()
+        {
+            if (_rt == null) return;
+            if (!_hasAppliedOnce || _rt.anchorMin != _appliedAnchorMin || _rt.anchorMax != _appliedAnchorMax)
+                Apply();
+        }
+
         private void Update()
         {
-            if (_lastOverrideState != _hasCaptureOverride ||
+            int cutoutCount = Screen.cutouts != null ? Screen.cutouts.Length : 0;
+            if (!_hasAppliedOnce ||
+                _lastOverrideState != _hasCaptureOverride ||
                 _lastSafe != Screen.safeArea ||
                 _lastScreen.x != Screen.width ||
-                _lastScreen.y != Screen.height)
+                _lastScreen.y != Screen.height ||
+                _lastCutoutCount != cutoutCount ||
+                (_rt != null && (_rt.anchorMin != _appliedAnchorMin || _rt.anchorMax != _appliedAnchorMax)))
             {
                 Apply();
             }
@@ -46,41 +72,42 @@ namespace Game2.Gameplay
         public void Apply()
         {
             if (_rt == null) _rt = GetComponent<RectTransform>();
+            if (_rt == null) return;
 
             int effW = _hasCaptureOverride ? _captureW : Screen.width;
             int effH = _hasCaptureOverride ? _captureH : Screen.height;
             if (effW <= 0 || effH <= 0) return;
 
+            Rect[] cutouts = _hasCaptureOverride ? null : Screen.cutouts;
+            int cutoutCount = cutouts != null ? cutouts.Length : 0;
+
+            SafeAreaMath.ComputeNormalizedAnchors(
+                effW,
+                effH,
+                Screen.safeArea,
+                cutouts,
+                _hasCaptureOverride,
+                out Vector2 aMin,
+                out Vector2 aMax);
+
+            bool changed = !_hasAppliedOnce || aMin != _appliedAnchorMin || aMax != _appliedAnchorMax;
+            _hasAppliedOnce = true;
             _lastOverrideState = _hasCaptureOverride;
             _lastSafe = Screen.safeArea;
             _lastScreen = new Vector2Int(Screen.width, Screen.height);
+            _lastCutoutCount = cutoutCount;
+            _appliedAnchorMin = aMin;
+            _appliedAnchorMax = aMax;
 
-            float safeMinX = 0f;
-            float safeMaxX = 1f;
-            float safeMinY = 0f;
-            float safeMaxY = 1f;
-
-            if (!_hasCaptureOverride && Screen.width > 0 && Screen.height > 0)
-            {
-                Rect safe = Screen.safeArea;
-                safeMinX = safe.position.x / Screen.width;
-                safeMinY = safe.position.y / Screen.height;
-                safeMaxX = (safe.position.x + safe.size.x) / Screen.width;
-                safeMaxY = (safe.position.y + safe.size.y) / Screen.height;
-            }
-
-            // Guarantee visible notch/punch-hole top inset & gesture-bar bottom inset on tall portrait phones (9:19.5, 9:20)
-            float aspectHOverW = (float)effH / effW;
-            float minTop = aspectHOverW >= 1.95f ? 0.036f : 0.008f;
-            float minBottom = aspectHOverW >= 1.95f ? 0.026f : 0.010f;
-
-            float finalMinY = Mathf.Max(safeMinY, minBottom);
-            float finalMaxY = Mathf.Min(safeMaxY, 1f - minTop);
-
-            _rt.anchorMin = new Vector2(safeMinX, finalMinY);
-            _rt.anchorMax = new Vector2(safeMaxX, finalMaxY);
+            _rt.anchorMin = aMin;
+            _rt.anchorMax = aMax;
             _rt.offsetMin = Vector2.zero;
             _rt.offsetMax = Vector2.zero;
+
+            if (changed)
+            {
+                Debug.Log($"[SafeAreaFitter] Screen={effW}x{effH} Safe={Screen.safeArea} Cutouts={cutoutCount} Anchors=({aMin.x:0.000},{aMin.y:0.000})..({aMax.x:0.000},{aMax.y:0.000})");
+            }
         }
     }
 }

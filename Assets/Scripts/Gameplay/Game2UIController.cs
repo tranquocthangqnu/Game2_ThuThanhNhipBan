@@ -30,6 +30,7 @@ namespace Game2.Gameplay
         private GameObject _resultPanel;
         private GameObject _bottomNavBar;
         private GameObject _topMetaBar;
+        private GameObject _autoTestBadge;
 
         // Top meta bar
         private TMP_Text _metaBlueText, _metaDiamondText, _metaGoldText, _avatarLvText;
@@ -223,7 +224,7 @@ namespace Game2.Gameplay
             var safeGo = new GameObject("SafeAreaRoot", typeof(RectTransform), typeof(SafeAreaFitter));
             safeGo.transform.SetParent(transform, false);
             _safeRoot = safeGo.GetComponent<RectTransform>();
-            StretchFull(_safeRoot);
+            safeGo.GetComponent<SafeAreaFitter>().Apply();
 
             BuildTopMetaBar();
             BuildBottomNavBar();
@@ -237,6 +238,18 @@ namespace Game2.Gameplay
             BuildSettingsPanel();
             BuildResultPanel();
             BuildGlobalToast();
+            BuildAutoTestBadge();
+        }
+
+        private void BuildAutoTestBadge()
+        {
+            var rt = CreateStyledPanel(_safeRoot, "AutoTestBadge", new Vector2(0.435f, 0.892f), new Vector2(0.640f, 0.920f), new Color(0.08f, 0.14f, 0.24f, 0.90f), new Color(1f, 0.78f, 0.22f, 0.95f));
+            var img = rt.GetComponent<Image>();
+            if (img != null) img.raycastTarget = false;
+            var txt = CreateText(rt, "Txt", "AUTO TEST", 18, new Color(1f, 0.90f, 0.34f), TextAlignmentOptions.Center, Vector2.zero, Vector2.one, outline: true);
+            if (txt != null) txt.raycastTarget = false;
+            _autoTestBadge = rt.gameObject;
+            _autoTestBadge.SetActive(GM != null && GM.IsAutoplayEnabled);
         }
 
         private void BuildGlobalToast()
@@ -290,6 +303,14 @@ namespace Game2.Gameplay
 
             if (state == GameScreenState.Upgrade) RollUpgradeOffers();
             if (state == GameScreenState.Settings) SyncSettingsUI();
+            if (_autoTestBadge != null)
+            {
+                _autoTestBadge.SetActive(GM != null && GM.IsAutoplayEnabled);
+                if (_autoTestBadge.activeSelf) _autoTestBadge.transform.SetAsLastSibling();
+            }
+            // Force immediate Battle HUD refresh so HP/warning banner never carry over across replays.
+            _prevWallHpInt = -1;
+            _prevWallMaxInt = -1;
             RefreshCurrentView();
         }
 
@@ -358,10 +379,9 @@ namespace Game2.Gameplay
             bool inBattleView = state == GameScreenState.Battle || state == GameScreenState.Upgrade || state == GameScreenState.Pause;
             if (inBattleView)
             {
-                // Battle HUD — Wall HP + Low HP / Hit alert
+                // Battle HUD — Wall HP + Low HP alert (strictly threshold-based, never sticks ON after replay)
                 float hpRatio = Mathf.Clamp01(GM.WallHp / Mathf.Max(1f, GM.WallMaxHp));
-                bool lowHp = hpRatio <= 0.35f;
-                bool wallAlert = lowHp || GM.WallHitAlertTimer > 0f;
+                bool wallAlert = CombatRules.IsWallDangerActive(GM.WallHp, GM.WallMaxHp);
                 _wallHpFill.fillAmount = hpRatio;
                 _wallHpFill.color = hpRatio > 0.5f
                     ? new Color(0.24f, 0.90f, 0.36f)
@@ -666,9 +686,25 @@ namespace Game2.Gameplay
             var p = CreateTransparentRoot(_safeRoot, "LobbyScreen");
             _lobbyPanel = p.gameObject;
 
-            // Left side buttons: Map & Gift (safe x >= 0.02, crisp legible navy-gold pills clear of center fortress)
-            CreateSpriteButton(p, "BtnChapter", Catalog.Get("ui_btn_chapter"), new Vector2(0.035f, 0.440f), new Vector2(0.225f, 0.548f), () => GM.SetScreen(GameScreenState.ChapterMap));
-            CreatePillLabel(p, "LblChapter", "CHƯƠNG MAP", 23, Color.white, new Vector2(0.018f, 0.390f), new Vector2(0.268f, 0.438f));
+            // Left side buttons: Unified Chapter Map hitbox (icon + label) & Gift
+            var chapterHitGo = new GameObject("BtnChapter", typeof(RectTransform), typeof(Image), typeof(Button));
+            chapterHitGo.transform.SetParent(p, false);
+            var chapterHitRt = chapterHitGo.GetComponent<RectTransform>();
+            SetAnchors(chapterHitRt, new Vector2(0.018f, 0.390f), new Vector2(0.268f, 0.548f));
+            var chapterHitImg = chapterHitGo.GetComponent<Image>();
+            chapterHitImg.color = new Color(0f, 0f, 0f, 0f);
+            chapterHitImg.raycastTarget = true;
+            var chapterHitBtn = chapterHitGo.GetComponent<Button>();
+            chapterHitBtn.targetGraphic = chapterHitImg;
+            chapterHitBtn.transition = Selectable.Transition.None;
+            chapterHitBtn.onClick.AddListener(() => GM.SetScreen(GameScreenState.ChapterMap));
+
+            var chapterIcon = CreateSpriteImage(chapterHitRt, "ChapterIcon", Catalog.Get("ui_btn_chapter"), new Vector2(0.068f, 0.316f), new Vector2(0.828f, 1.0f), true);
+            chapterIcon.raycastTarget = false;
+            var chapterLbl = CreatePillLabel(chapterHitRt, "LblChapter", "CHƯƠNG MAP", 23, Color.white, new Vector2(0.0f, 0.0f), new Vector2(1.0f, 0.304f));
+            chapterLbl.raycastTarget = false;
+            var chapterLblBg = chapterLbl.transform.parent.GetComponent<Image>();
+            if (chapterLblBg != null) chapterLblBg.raycastTarget = false;
 
             CreateSpriteButton(p, "BtnGift", Catalog.Get("ui_gift"), new Vector2(0.035f, 0.278f), new Vector2(0.225f, 0.378f), () => ShowToast("Quà ngày: Đã sẵn sàng trong bản chính thức!"));
             CreatePillLabel(p, "LblGift", "QUÀ NGÀY", 23, new Color(1f, 0.94f, 0.55f), new Vector2(0.018f, 0.228f), new Vector2(0.268f, 0.276f));

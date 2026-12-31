@@ -686,6 +686,7 @@ namespace Game2.Gameplay
                 _enemyPool[i].Go.SetActive(false);
                 if (_enemyPool[i].BossSlamZoneRoot != null) _enemyPool[i].BossSlamZoneRoot.SetActive(false);
                 if (_enemyPool[i].BossTelegraphRoot != null) _enemyPool[i].BossTelegraphRoot.SetActive(false);
+                if (_enemyPool[i].BossStunRoot != null) _enemyPool[i].BossStunRoot.SetActive(false);
             }
             for (int i = 0; i < _bulletPool.Count; i++) { _bulletPool[i].Active = false; _bulletPool[i].Go.SetActive(false); }
             for (int i = 0; i < _fxPool.Count; i++) { _fxPool[i].Active = false; _fxPool[i].Go.SetActive(false); }

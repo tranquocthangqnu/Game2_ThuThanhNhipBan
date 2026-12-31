@@ -28,6 +28,27 @@ namespace Game2.Core
     {
         public const string DefaultFileName = "game2_save.json";
 
+        public static bool IsMemoryOnlyTestProfile { get; private set; }
+        private static GameSaveData _memoryTestData;
+
+        public static void EnableMemoryOnlyTestProfile(GameSaveData initialData = null)
+        {
+            IsMemoryOnlyTestProfile = true;
+            _memoryTestData = Clone(initialData ?? new GameSaveData());
+        }
+
+        public static void DisableMemoryOnlyTestProfile()
+        {
+            IsMemoryOnlyTestProfile = false;
+            _memoryTestData = null;
+        }
+
+        private static GameSaveData Clone(GameSaveData src)
+        {
+            if (src == null) return new GameSaveData();
+            return JsonUtility.FromJson<GameSaveData>(JsonUtility.ToJson(src)) ?? new GameSaveData();
+        }
+
         public static string GetDefaultPath()
         {
             return Path.Combine(Application.persistentDataPath, DefaultFileName);
@@ -35,6 +56,9 @@ namespace Game2.Core
 
         public static GameSaveData Load(string path = null)
         {
+            if (IsMemoryOnlyTestProfile && path == null)
+                return Clone(_memoryTestData ?? new GameSaveData());
+
             path = path ?? GetDefaultPath();
             if (!File.Exists(path))
                 return new GameSaveData();
@@ -75,6 +99,12 @@ namespace Game2.Core
 
         public static void Save(GameSaveData data, string path = null)
         {
+            if (IsMemoryOnlyTestProfile && path == null)
+            {
+                _memoryTestData = Clone(data ?? new GameSaveData());
+                return;
+            }
+
             path = path ?? GetDefaultPath();
             try
             {

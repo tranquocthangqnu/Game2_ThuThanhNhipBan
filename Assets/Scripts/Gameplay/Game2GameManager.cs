@@ -97,12 +97,29 @@ namespace Game2.Gameplay
         private const float BossTelegraphDuration = 2.2f;
         private const float BossTelegraphInterval = 5.5f;
 
+        public bool IsAutoplayEnabled { get; private set; }
+        public AutoplayLaunchConfig AutoplayConfig { get; private set; }
+        public bool IsWallDangerActive => CombatRules.IsWallDangerActive(WallHp, WallMaxHp);
+
         public event Action<GameScreenState> OnStateChanged;
         public event Action OnHudUpdated;
+        public event Action<int> OnWaveStarted;
+        public event Action OnShieldBroken;
+        public event Action OnExplosiveChain;
+        public event Action<float> OnBossAppeared;
+        public event Action<float, float, float> OnBossStunned;
+        public event Action OnBossDied;
 
         private void Awake()
         {
             Application.targetFrameRate = 60;
+            AutoplayConfig = Game2AutoplayDriver.DetectLaunchConfig();
+            IsAutoplayEnabled = AutoplayConfig.Enabled;
+            if (IsAutoplayEnabled)
+                SaveService.EnableMemoryOnlyTestProfile(new GameSaveData());
+            else
+                SaveService.DisableMemoryOnlyTestProfile();
+
             LoadConfigAndSave();
             Rhythm = new RhythmJudge(
                 Config.rhythmCycleSeconds,
@@ -120,6 +137,13 @@ namespace Game2.Gameplay
             ApplySettingsToRuntime();
             Battlefield.Initialize(MainCamera, SpriteCatalog, Config);
             ShowLobbyDemoStand();
+
+            if (IsAutoplayEnabled)
+            {
+                var driver = GetComponent<Game2AutoplayDriver>();
+                if (driver == null) driver = gameObject.AddComponent<Game2AutoplayDriver>();
+                driver.Initialize(this, AutoplayConfig);
+            }
         }
 
         private void LoadConfigAndSave()
@@ -150,6 +174,8 @@ namespace Game2.Gameplay
             if (state == GameScreenState.Settings && CurrentState != GameScreenState.Settings)
                 StateBeforeSettings = CurrentState;
             CurrentState = state;
+            if (state != GameScreenState.Battle)
+                WallHitAlertTimer = 0f;
             if (Battlefield != null && (state == GameScreenState.Upgrade || state == GameScreenState.Victory || state == GameScreenState.Defeat || state == GameScreenState.Lobby))
             {
                 Battlefield.ClearFloatingFeedback();
@@ -160,6 +186,7 @@ namespace Game2.Gameplay
 
         public void ShowLobbyDemoStand()
         {
+            WallHitAlertTimer = 0f;
             Battlefield.ClearAllDynamicEntities();
             Battlefield.SetWallVisual(1f);
             Battlefield.SetTower(0, TowerKind.MachineGun, Mathf.Clamp(Save.towerMachineLevel, 1, 3));
@@ -313,7 +340,23 @@ namespace Game2.Gameplay
 
             _spawnTimer = 0.55f;
             _firstWaveStarted = true;
+            OnWaveStarted?.Invoke(CurrentWaveIndex);
             OnHudUpdated?.Invoke();
+        }
+
+        public int CountEnemiesInEngageZone()
+        {
+            if (Battlefield == null) return 0;
+            float engageMinY = Battlefield.GetEffectiveEngageMinY();
+            var pool = Battlefield.EnemyPool;
+            int count = 0;
+            for (int i = 0; i < pool.Count; i++)
+            {
+                var e = pool[i];
+                if (e.Active && CombatRules.IsTargetInEngageZone(e.Y, engageMinY))
+                    count++;
+            }
+            return count;
         }
 
         private void InitBossState(EnemyUnit unit)
@@ -328,6 +371,7 @@ namespace Game2.Gameplay
             BossStunRemaining = 0f;
             _bossTelegraphCooldown = 3.0f;
             _bossTelegraphTimer = 0f;
+            OnBossAppeared?.Invoke(BossMaxHp);
         }
 
         private void ShuffleLanes()
@@ -939,6 +983,7 @@ namespace Game2.Gameplay
             if (res.BrokeShield)
             {
                 RealShieldBreaks++;
+                OnShieldBroken?.Invoke();
                 Audio.Play(SfxKind.ShieldBreak);
                 Battlefield.SpawnFx("fx_shield_break", e.Go.transform.position + Vector3.up * 0.65f, 0.52f, 0.48f, 1.15f, Color.white);
                 Battlefield.SpawnLayeredBlast(e.Go.transform.position + Vector3.up * 0.65f, 0.85f, new Color(0.45f, 0.96f, 1f), new Color(0.25f, 0.78f, 1f), 8, 2);
@@ -963,6 +1008,7 @@ namespace Game2.Gameplay
                 _bossTelegraphTimer = 0f;
                 _bossTelegraphCooldown = BossTelegraphInterval;
                 Audio.Play(SfxKind.BossStun);
+                OnBossStunned?.Invoke(e.Hp, e.MaxHp, e.StunTimer);
                 Battlefield.ClearCalloutsContaining("ĐIỂM YẾU");
                 Battlefield.SpawnLayeredBlast(e.Go.transform.position + Vector3.up * 1.1f, 1.18f, new Color(1f, 0.95f, 0.35f), new Color(1f, 0.78f, 0.16f), 12, 3);
                 Battlefield.UpdateBossTelegraphVisual(e, false, 0f, true, e.StunTimer, (float)_battleRealtime);
@@ -996,11 +1042,13 @@ namespace Game2.Gameplay
                     BossTelegraphProgress = 0f;
                     BossStunRemaining = 0f;
                     BossHp = 0f;
+                    OnBossDied?.Invoke();
                 }
 
                 if (explode)
                 {
                     WaveExplosiveChains++;
+                    OnExplosiveChain?.Invoke();
                     Audio.Play(SfxKind.Explosion);
                     Battlefield.SpawnLayeredBlast(pos, 1.32f, new Color(1f, 0.88f, 0.42f), new Color(1f, 0.46f, 0.14f), 14, 5);
                     Battlefield.ShakeScreen(0.22f);

@@ -108,6 +108,13 @@ namespace Game2.Core
             return false;
         }
 
+        public const float WallDangerHpRatioThreshold = 0.35f;
+
+        public static bool IsWallDangerActive(float wallHp, float wallMaxHp)
+        {
+            return wallMaxHp > 0f && (double)wallHp * 100.0 <= (double)wallMaxHp * 35.0;
+        }
+
         public static bool CheckVictory(bool allWavesSpawned, int aliveEnemies, bool bossDead)
         {
             return allWavesSpawned && aliveEnemies <= 0 && bossDead;

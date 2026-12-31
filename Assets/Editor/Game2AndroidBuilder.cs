@@ -9,7 +9,7 @@ namespace Game2.EditorTools
 {
     public static class Game2AndroidBuilder
     {
-        public const string OutputApkPath = "Builds/Game2_ThuThanhNhipBan_Vong7_Release.apk";
+        public const string OutputApkPath = "Builds/Game2_ThuThanhNhipBan_AutoTest_Release.apk";
 
         [MenuItem("Game2/4. Build Android Release APK")]
         public static void BuildReleaseApk()
@@ -34,8 +34,8 @@ namespace Game2.EditorTools
             var androidTarget = NamedBuildTarget.Android;
             PlayerSettings.SetScriptingBackend(androidTarget, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
-            PlayerSettings.bundleVersion = "0.7.0";
-            PlayerSettings.Android.bundleVersionCode = 7;
+            PlayerSettings.bundleVersion = "0.8.0";
+            PlayerSettings.Android.bundleVersionCode = 8;
 
             string fullPath = Path.GetFullPath(OutputApkPath);
             Directory.CreateDirectory(Path.GetDirectoryName(fullPath));
